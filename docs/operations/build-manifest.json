@@ -1,8 +1,8 @@
 {
-  "built_at": "2026-10-30T21:16:41.379Z",
-  "source": "exports/GMA_Operations_Dashboard.html",
-  "sha256": "fbec4024c04c80e9575a440d18df8fc067bdf5814f653c4d303a9ef7cc937894",
-  "bytes": 85467386,
+  "built_at": "2026-12-02T18:22:13.522Z",
+  "source": "exports/GMA_Operations_Dashboard.public-input.html",
+  "sha256": "fb703f6f977d1acd9aeaedcd33c98d3b2e83186efb3404d6cb7188647aef3960",
+  "bytes": 30954351,
   "runtime_data_access": false,
   "private_infrastructure_identifiers_removed": true
 }
