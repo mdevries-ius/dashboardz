@@ -298,7 +298,7 @@ main.page > .visual > :is(.performance-card,.regional-card) { grid-column:auto; 
 .analytics-slide { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:contain; border:1px solid var(--line); }
 @media(max-width:800px) { .analytics-layout { grid-template-columns:1fr; } .analytics-library { border-right:0; border-bottom:1px solid var(--line); } }
 
-/* Dark canvas; existing white chart/metric surfaces keep their chart contrast. */
+/* Hyundai light/dark surfaces and shared dashboard layout rhythm. */
 body.hma-dashboard { min-height:100vh; }
 html[data-dashboard-theme="dark"],body.hma-dashboard[data-dashboard-theme="dark"] { background:#111315; }
 body.hma-dashboard[data-dashboard-theme="dark"] { --bg:#111315; }
@@ -309,6 +309,79 @@ body.hma-dashboard[data-dashboard-theme="dark"] .brand-body { background:#111315
 .appearance-toggle:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 @media(max-width:1180px) { body.hma-dashboard .nav-tools { gap:10px; } body.hma-dashboard .nav-search { display:none; } }
 @media(max-width:900px) { body.hma-dashboard .nav-tools { display:flex; margin-left:auto; padding:0 0 10px; } body.hma-dashboard .nav-menu { display:none; } }
+
+/* Common sizing: keep KPI values compact and summaries anchored to one row. */
+body.hma-dashboard .hero-metrics > .hero-metric {
+ display:grid; grid-template-rows:18px 30px 88px auto; align-content:start;
+ min-width:0; padding:16px 14px; border-color:var(--line);
+}
+body.hma-dashboard .hero-metrics .metric-label { font-size:11px!important; line-height:18px; }
+body.hma-dashboard .hero-metrics .metric-source { margin:0; min-height:30px; font-size:11px!important; line-height:15px; }
+body.hma-dashboard .hero-metrics .metric-body { grid-template-columns:minmax(70px,1fr) 144px; gap:10px; min-height:88px; align-items:center; }
+body.hma-dashboard .hero-metrics .hero-metric .hero-value,
+body.hma-dashboard .hero-metrics .hero-metric .hero-value:has(.kpi-value-toggle) { font-size:24px!important; font-weight:600!important; line-height:1.15; margin:0 0 10px; }
+body.hma-dashboard .hero-metrics .hero-metric .kpi-value-toggle { font-size:inherit!important; font-weight:600!important; }
+body.hma-dashboard .hero-metrics .metric-body .metric-sparkline { width:144px; max-width:100%; height:76px; }
+body.hma-dashboard .metric-sparkline text.spark-month { font-size:11px!important; fill:var(--muted); stroke:none; }
+body.hma-dashboard .hero-metrics .kpi-breakdown { margin:12px 0 0; align-self:start; min-width:0; }
+body.hma-dashboard .kpi-breakdown > summary { line-height:20px; min-height:20px; }
+body.hma-dashboard .kpi-breakdown table { table-layout:fixed; width:100%; }
+body.hma-dashboard .kpi-breakdown :is(th,td) { width:18%; font-size:11px!important; }
+body.hma-dashboard .kpi-breakdown :is(th,td):first-child { width:46%; }
+body.hma-dashboard .hero-metrics > .trim-mix-card { display:block; }
+body.hma-dashboard .insight-summary { font-size:15px!important; line-height:1.55; }
+body.hma-dashboard .insight-summary > strong { display:block; font-size:17px!important; line-height:1.4; margin-bottom:8px; }
+body.hma-dashboard .insight-detail,body.hma-dashboard .insight-implication,
+body.hma-dashboard .insight-implication > strong { font-size:15px!important; line-height:1.55; }
+body.hma-dashboard .insight-sources { margin-top:10px; font-size:11px!important; }
+
+/* Align panel edges to the same 24px content gutter. */
+body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin:0 24px 10px; min-width:0; }
+body.hma-dashboard #demandSeeker { margin:0; width:100%; padding:16px 18px; border:1px solid var(--line); border-top:3px solid var(--navy); }
+body.hma-dashboard #demandSeeker .selector-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 18px; margin:10px 0 14px; }
+body.hma-dashboard #demandSeeker .selector-grid > label { display:grid; gap:4px; }
+body.hma-dashboard #demandSeeker .select,body.hma-dashboard #demandSeeker .comp-picker > summary { height:34px; min-height:34px; }
+body.hma-dashboard #demandSeeker .comp-picker { align-self:end; }
+body.hma-dashboard #demandSeeker .demand-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:20px!important; }
+body.hma-dashboard #demandSeeker .demand-grid h3 { font-size:15px!important; line-height:1.4; min-height:42px; margin:0 0 6px; }
+body.hma-dashboard #demandSeeker .demand-grid svg { display:block; width:100%; height:280px; }
+body.hma-dashboard #demandSeeker svg :is(text,tspan) { font-size:14px!important; }
+body.hma-dashboard .model-quadrants { align-items:stretch; }
+body.hma-dashboard .model-quadrants > .chart-card { min-width:0; border:1px solid var(--line); border-top:3px solid var(--navy); }
+body.hma-dashboard .model-quadrants .chart-head { min-height:86px; }
+body.hma-dashboard .model-quadrants .chart-head h2 { font-size:18px!important; }
+body.hma-dashboard .hero-metric.metric-unavailable { background:#e5e7e9; }
+body.hma-dashboard .hero-metric.metric-unavailable .metric-body { filter:grayscale(1); opacity:.55; }
+
+/* Dark surfaces, including every KPI, controls, readout, context and chart card. */
+body.hma-dashboard[data-dashboard-theme="dark"] { --paper:#25292f; --ink:#e6eaf0; --muted:#aeb7c4; --line:#454d58; --navy:#c6dcff; --cyan:#8dbbff; --green:#66d5a2; --red:#ff9292; --spark-line:#9cb6d4; --spark-dot:#d1e4ff; }
+body.hma-dashboard[data-dashboard-theme="dark"] .hma-regressions-container { --paper:#25292f; --white:#25292f; --regression-sales:#9cc5ff; --regression-metric:#66d5a2; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.controls,.insight-strip,.chart-card,.side,.trend-card,.brand-card,.context-card,.hero-metrics,.hero-metric,.hma-analytics-studio,.hma-regressions-container,.regressions-panel,.regression-chart-object,.regression-chart-surface,.analytics-intro,.analytics-layout,.analytics-library,.analytics-deck,.tooltip) { background:var(--paper); color:var(--ink); border-color:var(--line); }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.metric-label,.hero-value,.kpi-value-toggle,.trim-mix-title,.insight-summary,.insight-detail,.insight-implication,.news-item p,.news-item a) { color:var(--ink)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.metric-source,.metric-comparison,.source-method,.news-meta,.news-empty,.hint,.control > label,.control .label) { color:var(--muted)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.positive,.pos,.rank-up) { color:var(--green)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.negative,.neg,.rank-down) { color:var(--red)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(select,input,.comp-picker > summary,.comp-menu,.context-nav,.analytics-library button,.analytics-toolbar button) { background:#20242a; color:var(--ink); border-color:var(--line); }
+body.hma-dashboard[data-dashboard-theme="dark"] .selector-grid .select { background:transparent; color:var(--ink); }
+body.hma-dashboard[data-dashboard-theme="dark"] option { background:#25292f; color:var(--ink); }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric.metric-unavailable { background:#1b1e23; }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric.metric-unavailable :is(.metric-label,.metric-source,.hero-value,.kpi-value-toggle,.metric-comparison) { color:#8b949f!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] .kpi-breakdown thead th { background:#303741; color:var(--ink); }
+body.hma-dashboard[data-dashboard-theme="dark"] .kpi-breakdown :is(th,td) { border-color:var(--line); }
+body.hma-dashboard[data-dashboard-theme="dark"] .trim-mix-bar i { background:#536980; }
+body.hma-dashboard[data-dashboard-theme="dark"] .trim-mix-note { color:var(--muted); }
+body.hma-dashboard[data-dashboard-theme="dark"] svg :is(.tick,.axis,.chart-note,.q) { fill:var(--muted); }
+body.hma-dashboard[data-dashboard-theme="dark"] svg .point text,
+body.hma-dashboard[data-dashboard-theme="dark"] svg .regional-point text { fill:var(--ink); stroke:var(--paper); }
+body.hma-dashboard[data-dashboard-theme="dark"] svg :is([stroke="#e8edf1"],[stroke="#d8e0e6"],[stroke="#E2E5E9"]) { stroke:#424c59; }
+body.hma-dashboard[data-dashboard-theme="dark"] svg :is([fill="#002c5f"],[fill="#001b36"]) { fill:#9cc5ff; }
+body.hma-dashboard[data-dashboard-theme="dark"] svg [stroke="#002c5f"] { stroke:#9cc5ff; }
+body.hma-dashboard[data-dashboard-theme="dark"] .trend-legend { background:#25292ff0; }
+body.hma-dashboard[data-dashboard-theme="dark"] :is(.analytics-empty,.regression-trend-snapshot) { background:#20242a; color:var(--ink); }
+@media(max-width:1350px) { body.hma-dashboard .hero-metrics .metric-body { grid-template-columns:1fr; min-height:145px; gap:4px; } body.hma-dashboard .hero-metrics > .hero-metric { grid-template-rows:18px 30px 145px auto; } }
+@media(max-width:900px) { body.hma-dashboard #demandSeeker .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin-left:12px; margin-right:12px; } body.hma-dashboard #demandSeeker .demand-grid { grid-template-columns:1fr!important; } body.hma-dashboard .insight-summary > strong { font-size:16px!important; } }
+@media(max-width:450px) { body.hma-dashboard #demandSeeker .selector-grid { grid-template-columns:1fr; } }
 
 </style>
 </head>
@@ -372,13 +445,6 @@ body.hma-dashboard[data-dashboard-theme="dark"] .brand-body { background:#111315
       <aside class="side context-card overview-context brand-overview-context"><section class="news-context" aria-labelledby="brandNewsHeading"><div class="news-head"><div class="context-heading"><button class="context-nav" id="brandContextPrev" type="button" aria-label="Previous context view">‹</button><span class="eyebrow" id="brandNewsHeading">PRODUCT &amp; RELEASE CONTEXT</span><button class="context-nav" id="brandContextNext" type="button" aria-label="Next context view">›</button></div><span class="news-freshness" id="brandNewsFreshness"></span></div><ul class="news-list" id="brandContextList"></ul></section></aside>
   <section class="hero-metrics" aria-label="Selected brand summary"><div class="hero-metric"><span>Retail share</span><strong class="hero-value" id="brandHeroRetail">—</strong></div><div class="hero-metric"><span>Search share</span><strong class="hero-value" id="brandHeroSearch">—</strong></div><div class="hero-metric"><span>Inventory share</span><strong class="hero-value" id="brandHeroInventory">—</strong></div><div class="hero-metric"><span>Search : Retail</span><strong class="hero-value" id="brandHeroRatio">—</strong></div></section>
   <div id="brandDemandMount" style="grid-column:1/-1"></div>
-  <div class="brand-body">
-    <div class="brand-grid">
-
-      <article class="brand-card side performance-card performance" style="grid-column:1/-1"><span class="chart-eyebrow">BRAND PERFORMANCE</span><h2>Competitive brand position</h2><div class="brand-card-sub">Top 10 OEMs by retail units by default · shares use the complete selected market</div><details class="comp-picker"><summary>Include / exclude OEMs</summary><div class="comp-menu" id="brandPerformanceChoices"></div></details><div class="brand-performance-table" id="brandPerformance"></div></article>
-    </div>
-    <article class="brand-card trend-card brand-trends"><span class="chart-eyebrow">BRAND TRENDS</span><h2>Hyundai vs competitive brands</h2><div class="brand-card-sub">Monthly shares in the selected market</div><div class="viz-row"><label>Trend X axis <select class="select" id="brandTrendX"><option value="month">Month</option><option value="retail_share">Retail share</option><option value="search_share">Search share</option><option value="inventory_share">Inventory share</option></select></label><label for="brandTrendMetric" class="label">Trend Y axis</label><select class="select" id="brandTrendMetric"><option value="retail_share">Retail share</option><option value="search_share">Search share</option><option value="inventory_share">Inventory share</option></select><details class="comp-picker"><summary>Include / exclude brands</summary><div class="comp-menu" id="brandTrendChoices"></div></details></div><svg class="brand-chart" id="brandTrend" viewBox="0 0 1280 330" role="img" aria-label="Hyundai portfolio average search and retail share trends"></svg><div class="trend-legend" id="brandTrendLegend"></div><div class="brand-method" id="brandMarketMethod"></div><div class="brand-nameplates" id="brandNameplates"></div></article>
-  </div>
 </section>
 <div id="hyundai-regressions-root" class="hma-regressions-container"></div>
 <section id="hyundai-analytics-studio" class="hma-analytics-studio" aria-label="Analytics Studio" hidden>
@@ -612261,60 +612327,6 @@ function rankedBrands(){
  return BRAND_MARKET.rows.filter(r=>r.scope===brandScope()&&r.region_cd==='NTL'&&r.month===selectedMonth&&r.retail_units!=null)
   .sort((a,b)=>b.retail_units-a.retail_units||a.brand.localeCompare(b.brand)).map(r=>r.brand);
 }
-function drawBrandTrend(){
- const svg=$('brandTrend'),xMetric=$('brandTrendX').value,yMetric=$('brandTrendMetric').value;
- const names={search_share:'Search share',retail_share:'Retail share',inventory_share:'Inventory share'};
- const L=82,T=24,W=1110,H=230, rows=months.slice(0,state.current+1);
- const market=BRAND_MARKET.rows.filter(r=>r.scope===brandScope()&&r.region_cd==='NTL');
- const byBrand=Map.groupBy(market,r=>r.brand);
- const rank=rankedBrands();
- const selected=state.trendBrands??new Set(rank.slice(0,10));
- const choices=$('brandTrendChoices');
- choices.replaceChildren(...rank.map(brand=>{
-  const label=document.createElement('label'),input=document.createElement('input');
-  label.className='comp-option';input.type='checkbox';input.checked=selected.has(brand);
-  input.onchange=()=>{state.trendBrands=new Set(selected);if(input.checked)state.trendBrands.add(brand);else state.trendBrands.delete(brand);drawBrandTrend()};
-  label.append(input,document.createTextNode(brand));return label;
- }));
- const series=rank.filter(brand=>selected.has(brand)).map(brand=>({
-  brand,color:brand==='Hyundai'?'#002c5f':COLORS[rank.indexOf(brand)%COLORS.length],
-  byMonth:new Map(byBrand.get(brand).map(r=>[r.month,r]))
- }));
- const values=series.flatMap(s=>rows.map(m=>s.byMonth.get(m)).filter(Boolean));
- const maximum=k=>Math.max(.01,...values.map(r=>r[k]).filter(Number.isFinite))*1.12;
- const xmax=xMetric==='month'?Math.max(1,rows.length-1):maximum(xMetric),ymax=maximum(yMetric);
- const x=v=>L+v/xmax*W,y=v=>T+H-v/ymax*H;
- svg.replaceChildren();const legend=$('brandTrendLegend');legend.replaceChildren();
- if(!series.length){svg.append(el('text',{x:640,y:150,'text-anchor':'middle',class:'axis'},'Select brands to display'));return}
- for(const d of [0,.25,.5,.75,1]){
-  svg.append(el('line',{x1:L,x2:L+W,y1:y(ymax*d),y2:y(ymax*d),stroke:'#e8edf1'}),
-    el('text',{x:L-10,y:y(ymax*d)+4,'text-anchor':'end',class:'tick'},pct(ymax*d)));
-  if(xMetric!=='month')svg.append(el('text',{x:x(xmax*d),y:T+H+20,'text-anchor':'middle',class:'tick'},pct(xmax*d)));
- }
- if(xMetric==='month')axisTickIndexes(rows.length,7).forEach(i=>svg.append(el('text',{x:x(i),y:T+H+20,'text-anchor':'middle',class:'tick'},fmtAxisMonth(rows[i]))));
- svg.append(el('text',{x:L+W/2,y:316,'text-anchor':'middle',class:'axis'},names[xMetric]||'Month'),
-  el('text',{transform:'translate(22 139) rotate(-90)','text-anchor':'middle',class:'axis'},names[yMetric]));
- for(const s of series){
-  let run=[];
-  const flush=()=>{if(run.length>1)svg.append(el('path',{d:run.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' '),fill:'none',stroke:s.color,'stroke-width':s.brand==='Hyundai'?3:1.6}));run=[]};
-  const marks=[];
-  rows.forEach((m,i)=>{const row=s.byMonth.get(m),a=xMetric==='month'?i:row?.[xMetric],b=row?.[yMetric];if(!Number.isFinite(a)||!Number.isFinite(b)){flush();return}
-   const cx=x(a),cy=y(b);run.push([cx,cy]);
-   const dot=el('circle',{cx,cy,r:3,fill:s.color});dot.append(el('title',{},s.brand+' · '+fmtMonth(m)+' · '+pct(b)));marks.push(dot);
-  });
-  flush();svg.append(...marks);
-  const item=document.createElement('span');item.textContent=s.brand;item.style.color=s.color;legend.append(item);
- }
-}
-function renderBrandPerformance(rows){const rank=rankedBrands(),selected=state.performanceBrands??new Set(rank.slice(0,10));
- const picker=$('brandPerformanceChoices');
- picker.replaceChildren(...rank.map(brand=>{
-  const label=document.createElement('label'),input=document.createElement('input');
-  label.className='comp-option';input.type='checkbox';input.checked=selected.has(brand);
-  input.onchange=()=>{state.performanceBrands=new Set(selected);if(input.checked)state.performanceBrands.add(brand);else state.performanceBrands.delete(brand);renderBrandPerformance(rows)};
-  label.append(input,document.createTextNode(brand));return label;
- }));
- const box=$('brandPerformance');box.replaceChildren();const head=document.createElement('div');head.className='brand-performance-head';head.innerHTML='<span>Brand</span><span>Search</span><span>Retail</span><span>Search:Retail</span><span>Retail Δ</span>';box.append(head);rows.slice().sort((a,b)=>b.retail_share-a.retail_share).filter(r=>selected.has(r.family)).forEach(r=>{const line=document.createElement('div');line.className='brand-performance-row';if(r.isTarget)line.style.background='#edf2f7';const name=document.createElement('strong');name.textContent=r.family;line.append(name);[pct(r.search_share),pct(r.retail_share),r.searchRetailRatio==null?'n/a':r.searchRetailRatio.toFixed(2)+'×',delta(r.y)].forEach((v,i)=>{const cell=document.createElement('span');cell.textContent=v;if(i===3)cell.className=r.y>=0?'pos':'neg';line.append(cell)});box.append(line)})}
 function renderBrandContext(){renderNewsContext('Hyundai',{list:'brandContextList',fresh:'brandNewsFreshness',heading:'brandNewsHeading'})}
 function renderBrandDashboard(){
  const rows=brandPoints(),h=rows.find(r=>r.isTarget)||brandSnapshot(state.current),scope=brandScope()==='all'?'Entire U.S. market':'Hyundai SRS segment union (TCG)';
@@ -612323,15 +612335,13 @@ function renderBrandDashboard(){
  document.querySelector('.rail-heading').setAttribute('aria-current','page');document.title='Hyundai Sales Intelligence';
  $('brandSegmentMode').textContent=scope+' · '+fmtMonth(months[state.current]);$('brandPeriodTitle').textContent=periodLabel();
  renderCompactMetrics('brandHero',brandMarketRows('Hyundai'));
- $('brandMarketMethod').textContent=BRAND_MARKET.method;
- $('brandTrendX').onchange=drawBrandTrend;renderBrandInsight();renderDemandSeeker();drawBrandTrend();renderBrandPerformance(rows);renderBrandContext();
- $('brandNameplates').replaceChildren();
+ renderBrandInsight();renderDemandSeeker();renderBrandContext();
 }
 
 
 function showBrandDashboard(){state.brand=true;document.querySelector('main.page').hidden=true;$('brandDashboard').hidden=false;renderModelRail();renderBrandDashboard();window.scrollTo({top:0,behavior:'smooth'})}
 function showModelDashboard(index=state.model){state.brand=false;document.querySelector('.rail-heading').setAttribute('aria-current','false');state.model=index;modelSelect.value=String(index);$('brandDashboard').hidden=true;document.querySelector('main.page').hidden=false;resetVisible();renderModelRail();render();window.scrollTo({top:0,behavior:'smooth'})}
-$('brandComparison').onchange=e=>{state.comparison=e.target.value;comparisonSelect.value=e.target.value;enforceComparisonWindow();render()};$('brandMonth').onchange=e=>{state.current=+e.target.value;monthSelect.value=e.target.value;enforceComparisonWindow();render()};$('brandMarketScope').onchange=e=>{state.brandScope=e.target.value;render()};$('brandFocus').onchange=e=>{if(e.target.value!=='brand')showModelDashboard(+e.target.value);};$('brandTrendMetric').onchange=e=>{state.brandTrendMetric=e.target.value;drawBrandTrend()};$('brandContextPrev').onclick=$('brandContextNext').onclick=()=>{state.contextView=state.contextView==='product'?'macro':'product';renderBrandContext()};
+$('brandComparison').onchange=e=>{state.comparison=e.target.value;comparisonSelect.value=e.target.value;enforceComparisonWindow();render()};$('brandMonth').onchange=e=>{state.current=+e.target.value;monthSelect.value=e.target.value;enforceComparisonWindow();render()};$('brandMarketScope').onchange=e=>{state.brandScope=e.target.value;render()};$('brandFocus').onchange=e=>{if(e.target.value!=='brand')showModelDashboard(+e.target.value);};$('brandContextPrev').onclick=$('brandContextNext').onclick=()=>{state.contextView=state.contextView==='product'?'macro':'product';renderBrandContext()};
 document.querySelectorAll('[data-brand-home]').forEach(button=>button.onclick=showBrandDashboard);
 function enforceComparisonWindow(){const minimum=state.comparison==='mom'?1:state.comparison==='prior3ma'?3:(state.comparison==='yoy'||state.comparison==='cytd'?12:0);if(state.current<minimum){state.current=minimum;monthSelect.value=minimum}}
 function styledSvgClone(id){const original=$(id),copy=original.cloneNode(true),a=[original,...original.querySelectorAll('*')],b=[copy,...copy.querySelectorAll('*')],props=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','font-family','font-size','font-weight','letter-spacing','paint-order'];a.forEach((node,i)=>{if(!(node instanceof SVGElement)||!b[i])return;const cs=getComputedStyle(node);props.forEach(p=>{const v=cs.getPropertyValue(p);if(v)b[i].style.setProperty(p,v)})});copy.removeAttribute('id');copy.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));copy.querySelectorAll('text').forEach(t=>{t.style.setProperty('stroke','none');t.style.setProperty('stroke-width','0');t.style.setProperty('paint-order','normal');const family=t.style.getPropertyValue('font-family');if(family&&!family.toLowerCase().includes('sans-serif'))t.style.setProperty('font-family',family+', Arial, sans-serif')});return copy}
@@ -612491,7 +612501,7 @@ function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero
  const p=change(history.find(r=>r.month===shift(-1))),y=change(history.find(r=>r.month===shift(-12)));
  const latestObserved=history.filter(row=>compactMetricValue(row,key)!=null).map(row=>row.month).sort().at(-1);
  const coverage=value==null?` · No ${fmtMonth(month)} observation${latestObserved?' · latest '+fmtMonth(latestObserved):''}`:'';
- const article=document.createElement('article');article.className='hero-metric supplemental-metric';article.innerHTML=`<span class="metric-label">${metricLabel}</span><span class="metric-source">${source} · National · ${fmtMonth(month)}${coverage}</span><div class="metric-body"><div><strong class="hero-value">${fmt(value)}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(history,key,month)}</div>${typeof metricRankMarkup==='function'?metricRankMarkup(prefix,key,month,value):''}`;
+ const article=document.createElement('article');article.className='hero-metric supplemental-metric'+(value==null?' metric-unavailable':'');article.dataset.hasData=String(value!=null);article.innerHTML=`<span class="metric-label">${metricLabel}</span><span class="metric-source" title="${coverage}">${compactMetricSource(source,compactMetricThrough(history,key,month))}</span><div class="metric-body"><div><strong class="hero-value">${fmt(value)}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(history,key,month)}</div>`;
  const breakdownDates=[month,shift(-1),shift(-12)];
  let peerRows;
  if(prefix==='brandHero'){
@@ -612521,8 +612531,8 @@ function renderSupplementalMetrics(host,prefix){
  for(const [label,source,key,type] of [['Weighted price',priceSource,'weighted_avg_price','currency'],['Price index','CloudTheory · native segment / TCG','price_inventory_weighted_index','points'],['Incentive PNVs','Cox Automotive','incentive_pnv','currency'],['Incentive index','Cox Automotive · native segment / TCG','incentive_index','points']])host.insertBefore(supplementalCard(label,source,key,type,history,month,prefix),anchor);
  const current=trimAllocation(prefix,month),shift=n=>{const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},prior=trimAllocation(prefix,shift(-1)),year=trimAllocation(prefix,shift(-12));
  const delta=(a,b)=>a==null||b==null?'n/a':((a-b)*100>=0?'+':'')+((a-b)*100).toFixed(2);
- const mix=document.createElement('article');mix.className='hero-metric trim-mix-card';
- mix.innerHTML='<div class="trim-mix-title"><span>TRIM MIX BY PRICE BAND</span><span>CloudTheory · National</span></div><div class="trim-mix-row trim-mix-labels"><span>Price band</span><span>Alloc.</span><span>M/M · pp</span><span>Y/Y · pp</span></div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row"><span>${label}</span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span></div>`).join('')+'<p class="trim-mix-note">Inventory allocation by advertised price. November model price indices use priced in-stock inventory and the governed national SRS segment price benchmark.</p>';
+ const mix=document.createElement('article');mix.className='hero-metric trim-mix-card'+(current.every(value=>value==null)?' metric-unavailable':'');
+ mix.innerHTML='<div class="trim-mix-title"><span>TRIM MIX BY PRICE BAND</span><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels"><span>Price band</span><span>Alloc.</span><span>M/M · pp</span><span>Y/Y · pp</span></div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row"><span>${label}</span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span></div>`).join('')+'<p class="trim-mix-note">Inventory allocation by advertised price. November model price indices use priced in-stock inventory and the governed national SRS segment price benchmark.</p>';
  const ratioAnchor=host.children[10];host.insertBefore(mix,ratioAnchor);
  for(const card of Array.from(host.children).slice(-2))card.classList.add('ratio-metric');
 }
@@ -612548,15 +612558,23 @@ function compactMetricChange(current,prior,type){
  const delta=type==='share'?(current-prior)*100:type==='ratio'?current-prior:(current/prior-1)*100;
  return {text:(delta>0?'+':'')+delta.toFixed(type==='ratio'?2:1)+(type==='share'?' pp':type==='ratio'?'×':'%'),direction:delta>0?'positive':delta<0?'negative':''};
 }
+function compactMetricThrough(rows,key,month){
+ return rows.filter(row=>row.month<=month&&compactMetricValue(row,key)!=null).map(row=>row.month).sort().at(-1)||null;
+}
+function compactMetricSource(source,through){
+ return source.split(' · ')[0]+' · Month · '+(through?fmtMonth(through):'No data');
+}
 function compactMetricSparkline(rows,key,through){
  const end=new Date(through+'T00:00:00Z'),start=new Date(end);start.setUTCMonth(start.getUTCMonth()-11);
  const byMonth=new Map(rows.map(row=>[row.month,row]));
  const values=Array.from({length:12},(_,index)=>{const date=new Date(start);date.setUTCMonth(start.getUTCMonth()+index);return compactMetricValue(byMonth.get(date.toISOString().slice(0,10)),key);});
- const valid=values.filter(value=>value!=null);if(valid.length<2)return '<div class="metric-sparkline metric-sparkline-empty" aria-label="Insufficient trend history"></div>';
+ const labels=values.map((_,index)=>{const date=new Date(start);date.setUTCMonth(start.getUTCMonth()+index);const month=new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(date);return `<text class="spark-month" x="${6+index*12}" y="70" text-anchor="middle"><title>${month} ${date.getUTCFullYear()}</title>${month[0]}</text>`;}).join('');
+ const valid=values.filter(value=>value!=null);
+ if(valid.length<2)return `<svg class="metric-sparkline metric-sparkline-empty" viewBox="0 0 144 76" role="img" aria-label="Insufficient trend history">${labels}</svg>`;
  const low=Math.min(...valid),high=Math.max(...valid),span=high-low||Math.max(Math.abs(high)*.1,1),y=value=>48-(value-low)/span*38;
  let pen=false;const path=values.map((value,index)=>{if(value==null){pen=false;return '';}const part=(pen?'L':'M')+(6+index*12).toFixed(1)+' '+y(value).toFixed(1);pen=true;return part;}).join(' ');
  const last=values.findLastIndex(value=>value!=null);
- return `<svg class="metric-sparkline" viewBox="0 0 144 60" role="img" aria-label="Monthly trend over the last 12 months"><title>Monthly trend through ${fmtMonth(through)}. Gaps indicate missing data.</title><path d="${path}" fill="none" stroke="#5f7487" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${6+last*12}" cy="${y(values[last]).toFixed(1)}" r="3" fill="#002c5f"/></svg>`;
+ return `<svg class="metric-sparkline" viewBox="0 0 144 76" role="img" aria-label="Monthly trend over the last 12 months"><title>Monthly trend through ${fmtMonth(through)}. Gaps indicate missing data.</title><path d="${path}" fill="none" stroke="var(--spark-line,#5f7487)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${6+last*12}" cy="${y(values[last]).toFixed(1)}" r="3" fill="var(--spark-dot,#002c5f)"/>${labels}</svg>`;
 }
 function addKpiBreakdown(card,label,entries){
  const metric=card.querySelector('.hero-value');
@@ -612608,7 +612626,7 @@ function renderCompactMetrics(prefix,rows){
  host.innerHTML=compactMetricDefinitions(prefix).map(([label,source,key,type,id])=>{
   const value=compactMetricValue(current,key),p=compactMetricChange(value,compactMetricValue(pm,key),type),y=compactMetricChange(value,compactMetricValue(py,key),type);
   const formatted=value==null?'n/a':type==='share'?(value*100).toFixed(1)+'%':type==='ratio'?value.toFixed(2)+'×':value.toLocaleString('en-US',{maximumFractionDigits:0});
-  return `<article class="hero-metric"><span class="metric-label">${label}</span><span class="metric-source">${source} · National · ${fmtMonth(month)}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(rows,key,month)}</div>${typeof metricRankMarkup==='function'?metricRankMarkup(prefix,key,month,value):''}</article>`;
+  return `<article class="hero-metric${value==null?' metric-unavailable':''}" data-has-data="${value!=null}"><span class="metric-label">${label}</span><span class="metric-source">${compactMetricSource(source,compactMetricThrough(rows,key,month))}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(rows,key,month)}</div></article>`;
  }).join('');
  const breakdown=kpiBreakdownRows(prefix,month);
  compactMetricDefinitions(prefix).forEach(([label,source,key,type,id])=>{
