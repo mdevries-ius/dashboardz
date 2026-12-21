@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const root=new URL('../',import.meta.url),json=path=>JSON.parse(readFileSync(new URL(path,root),'utf8'));
+const historyPrices=json('data/processed/cloudtheory_prices_2026-11.json').rows;
+const prices=historyPrices.filter(row=>row.date_month==='2026-11-01');
+const payload={novemberPrice:historyPrices,operational:[],incentives:[],trims:historyPrices};
+const models=['Elantra','Santa Fe','Kona','Ioniq 5','Ioniq 9','Sonata','Palisade','Tucson'];
+const node=()=>({className:'',dataset:{},innerHTML:'',classList:{add(){}},setAttribute(){}});
+const ctx=vm.createContext({models,state:{model:0,current:0},months:['2026-11-01'],norm:v=>v.toLowerCase().replaceAll(' ','_'),fmtMonth:v=>v.slice(0,7),document:{createElement:node}});
+vm.runInContext(readFileSync(new URL('assets/compact_metrics.js',root),'utf8').split('const nativeRenderVehicleHero')[0],ctx);
+vm.runInContext(readFileSync(new URL('assets/supplemental_metrics.js',root),'utf8').replace('__HYUNDAI_SUPPLEMENTAL_METRICS__',JSON.stringify(payload)),ctx);
+ctx.addKpiBreakdown=()=>{};
+test('monthly diagnostic ratios use observed raw volumes, not share ratios',()=>{
+ const row={retail_units:100,search_volume:25,inventory_units:350};ctx.ratioRow=row;
+ assert.equal(vm.runInContext("compactMetricValue(ratioRow,'salesSearch')",ctx),4);
+ assert.equal(vm.runInContext("compactMetricValue(ratioRow,'inventorySales')",ctx),3.5);
+ ctx.ratioRow={retail_units:0,search_volume:0,inventory_units:null};
+ assert.equal(vm.runInContext("compactMetricValue(ratioRow,'salesSearch')",ctx),null);
+ assert.equal(vm.runInContext("compactMetricValue(ratioRow,'inventorySales')",ctx),null);
+});
+test('Brand CloudTheory price index uses all Hyundai priced inventory and matched native-segment benchmarks',()=>{
+ const row=vm.runInContext("novemberPrice('brand')",ctx);
+ const inventory=prices.reduce((sum,r)=>sum+r.average_inventory,0);
+ const value=prices.reduce((sum,r)=>sum+r.average_inventory*r.weighted_advertised_price,0)/inventory;
+ const benchmark=prices.reduce((sum,r)=>sum+r.average_inventory*r.segment_weighted_price,0)/inventory;
+ assert.ok(prices.some(r=>!models.map(v=>v.toLowerCase().replaceAll(' ','_')).includes(r.model)),'Brand retains source models outside the displayed eight');
+ assert.ok(Math.abs(row.weighted_avg_price-value)<1e-8);
+ assert.ok(Math.abs(row.price_inventory_weighted_index-100*value/benchmark)<1e-8);
+ assert.ok(row.price_inventory_weighted_index>0);
+});
+test('all eight model indices and CloudTheory trim/price-band allocations have observations',()=>{
+ for(let index=0;index<models.length;index++){
+  ctx.state.model=index;
+  const value=vm.runInContext(`novemberPrice('${models[index].toLowerCase().replaceAll(' ','_')}')`,ctx);
+  assert.ok(Number.isFinite(value.price_inventory_weighted_index),models[index]);
+  const allocation=vm.runInContext("trimAllocation('hero','2026-11-01')",ctx);
+  assert.ok(allocation.every(Number.isFinite),models[index]);
+  assert.ok(Math.abs(allocation.reduce((a,b)=>a+b,0)-1)<1e-10);
+ }
+ assert.equal(vm.runInContext("novemberPrice('missing_model')",ctx),null);
+});
+test('rendered Brand cards show the CloudTheory index and trim mix as available',()=>{
+ const host={children:Array.from({length:8},node),insertBefore(child,anchor){this.children.splice(this.children.indexOf(anchor),0,child);},append(child){this.children.push(child);}};
+ ctx.host=host;vm.runInContext("renderSupplementalMetrics(host,'brandHero')",ctx);
+ const index=host.children.find(card=>card.innerHTML.includes('>Price index<'));
+ assert.ok(index);assert.equal(index.dataset.hasData,'true');assert.ok(!index.className.includes('metric-unavailable'));
+ const mix=host.children.find(card=>card.className.includes('trim-mix-card'));
+ assert.ok(mix);assert.ok(!mix.className.includes('metric-unavailable'));
+ assert.match(mix.innerHTML,/CloudTheory · Month · 2026-11/);
+ assert.match(mix.innerHTML,/>[\d.]+%<\/b>/);
+});
+test('current, prior month and prior year use identical CloudTheory price and trim definitions',()=>{
+ const history=vm.runInContext("supplementalHistory('brandHero')",ctx);
+ for(const month of ['2026-11-01','2026-10-01','2025-11-01']){
+  const computed=vm.runInContext(`cloudTheoryPrice('brand','${month}')`,ctx);
+  assert.ok(computed,month);
+  assert.equal(history.find(row=>row.month===month).price_inventory_weighted_index,computed.price_inventory_weighted_index);
+  const mix=vm.runInContext(`trimAllocation('brandHero','${month}')`,ctx);
+  assert.ok(mix.every(Number.isFinite),month);
+  assert.ok(Math.abs(mix.reduce((a,b)=>a+b,0)-1)<1e-10);
+ }
+});

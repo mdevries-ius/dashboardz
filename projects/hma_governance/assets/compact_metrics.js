@@ -1,0 +1,123 @@
+// Read the existing governed monthly rows; never rebuild market denominators.
+function compactMetricDefinitions(prefix){return [
+ ['Retail sales','SRS','retail_units','volume',prefix+'Units'],
+ ['Retail share (SOM)','SRS','retail_share','share',prefix+'Retail'],
+ ['Average inventory','CloudTheory','inventory_units','volume',prefix+'Stock'],
+ ['Inventory share','CloudTheory','inventory_share','share',prefix+'Inventory'],
+ ['Search volume (indexed)','Google AdOps','search_volume','volume',prefix+'Demand'],
+ ['Share of search (SOS)','Google AdOps','search_share','share',prefix+'Search'],
+ ['Search : Retail','Google AdOps / SRS','searchRatio','ratio',prefix+'Ratio'],
+ ['Inventory : Retail','CloudTheory / SRS','stockRatio','ratio',prefix+'StockRatio'],
+ ['Monthly conversion · Sales / Search','SRS / Google AdOps','salesSearch','ratio',prefix+'SalesSearch'],
+ ['Turn rate · Inventory / Sales','CloudTheory / SRS','inventorySales','ratio',prefix+'InventorySales']
+];}
+function compactMetricValue(row,key){
+ if(!row)return null;
+ if(key==='salesSearch')return row.search_volume>0&&Number.isFinite(row.retail_units)?row.retail_units/row.search_volume:null;
+ if(key==='inventorySales')return row.retail_units>0&&Number.isFinite(row.inventory_units)?row.inventory_units/row.retail_units:null;
+ const value=key==='searchRatio'?(row.retail_share>0&&Number.isFinite(row.search_share)?row.search_share/row.retail_share:null):key==='stockRatio'?(row.retail_share>0&&Number.isFinite(row.inventory_share)?row.inventory_share/row.retail_share:null):row[key];
+ return Number.isFinite(value)?value:null;
+}
+function compactMetricChange(current,prior,type){
+ if(current==null||prior==null||(type==='volume'&&prior===0))return {text:'n/a',direction:''};
+ const delta=type==='share'?(current-prior)*100:type==='ratio'?current-prior:(current/prior-1)*100;
+ return {text:(delta>0?'+':'')+delta.toFixed(type==='ratio'?2:1)+(type==='share'?' pp':type==='ratio'?'×':'%'),direction:delta>0?'positive':delta<0?'negative':''};
+}
+function compactMetricThrough(rows,key,month){
+ return rows.filter(row=>row.month<=month&&compactMetricValue(row,key)!=null).map(row=>row.month).sort().at(-1)||null;
+}
+function compactMetricSource(source,through){
+ return source.split(' · ')[0]+' · Month · '+(through?fmtMonth(through):'No data');
+}
+function compactMetricSparkline(rows,key,through){
+ const end=new Date(through+'T00:00:00Z'),start=new Date(end);start.setUTCMonth(start.getUTCMonth()-11);
+ const byMonth=new Map(rows.map(row=>[row.month,row]));
+ const values=Array.from({length:12},(_,index)=>{const date=new Date(start);date.setUTCMonth(start.getUTCMonth()+index);return compactMetricValue(byMonth.get(date.toISOString().slice(0,10)),key);});
+ const labels=values.map((_,index)=>{const date=new Date(start);date.setUTCMonth(start.getUTCMonth()+index);const month=new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(date);return `<text class="spark-month" x="${6+index*12}" y="70" text-anchor="middle"><title>${month} ${date.getUTCFullYear()}</title>${month[0]}</text>`;}).join('');
+ const valid=values.filter(value=>value!=null);
+ if(valid.length<2)return `<svg class="metric-sparkline metric-sparkline-empty" viewBox="0 0 144 76" role="img" aria-label="Insufficient trend history">${labels}</svg>`;
+ const low=Math.min(...valid),high=Math.max(...valid),span=high-low||Math.max(Math.abs(high)*.1,1),y=value=>48-(value-low)/span*38;
+ let pen=false;const path=values.map((value,index)=>{if(value==null){pen=false;return '';}const part=(pen?'L':'M')+(6+index*12).toFixed(1)+' '+y(value).toFixed(1);pen=true;return part;}).join(' ');
+ const last=values.findLastIndex(value=>value!=null);
+ return `<svg class="metric-sparkline" viewBox="0 0 144 76" role="img" aria-label="Monthly trend over the last 12 months"><title>Monthly trend through ${fmtMonth(through)}. Gaps indicate missing data.</title><path d="${path}" fill="none" stroke="var(--spark-line,#5f7487)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${6+last*12}" cy="${y(values[last]).toFixed(1)}" r="3" fill="var(--spark-dot,#002c5f)"/>${labels}</svg>`;
+}
+function addKpiBreakdown(card,label,entries){
+ const metric=card.querySelector('.hero-value');
+ const details=document.createElement('details'),summary=document.createElement('summary'),table=document.createElement('table');
+ details.className='kpi-breakdown';summary.setAttribute('aria-label',label+' breakdown');
+ const button=document.createElement('button');
+ button.type='button';button.className='kpi-value-toggle';button.textContent=metric.textContent;
+ button.setAttribute('aria-label',metric.textContent+' · show '+label+' breakdown');
+ button.setAttribute('aria-expanded','false');metric.replaceChildren(button);
+ summary.textContent='Breakdown';
+ button.onclick=()=>{details.open=!details.open;button.setAttribute('aria-expanded',String(details.open));};
+ details.ontoggle=()=>button.setAttribute('aria-expanded',String(details.open));
+ const heading=table.createTHead().insertRow(),body=table.createTBody();
+ table.setAttribute('aria-label',label+' by vehicle');
+ for(const [index,title] of ['Vehicle','Value','M/M','Y/Y'].entries()){
+  const cell=document.createElement('th');cell.scope='col';cell.setAttribute('aria-sort','none');
+  const sort=document.createElement('button');sort.type='button';sort.className='kpi-sort';sort.dataset.column=index;sort.dataset.label=title;sort.textContent=title;cell.append(sort);heading.append(cell);
+ }
+ if(!entries.length){const cell=body.insertRow().insertCell();cell.colSpan=4;cell.textContent='No comparable vehicle data';}
+ for(const [name,value,mom,yoy] of entries){
+  const item=body.insertRow(),term=document.createElement('th');
+  term.scope='row';term.textContent=name;item.append(term);
+  item.insertCell().textContent=value;
+  for(const change of [mom,yoy]){
+   const cell=item.insertCell();cell.textContent=change.text;cell.className=change.direction;
+  }
+ }
+ details.append(summary,table);card.append(details);
+}
+function kpiShiftMonth(month,offset){
+ const date=new Date(month+'T00:00:00Z');
+ date.setUTCMonth(date.getUTCMonth()+offset);return date.toISOString().slice(0,10);
+}
+function kpiBreakdownRows(prefix,month){
+ const mode=state.special?'special':'standard';
+ const dates=[month,kpiShiftMonth(month,-1),kpiShiftMonth(month,-12)];
+ if(prefix==='brandHero')return models.map(name=>{
+  const target=norm(name);
+  return [name,...dates.map(date=>families.find(row=>row.target_model===name&&row.segment_mode===mode&&row.month===date&&row.family_key.split('__')[0]===target))];
+ });
+ const index=rowMap();
+ return contextRows(month).filter(row=>row.family_key.split('__')[0]!==norm(models[state.model]))
+  .map(row=>[label(row.family),...dates.map(date=>index.get(date+'|'+row.family_key))]);
+}
+
+function renderCompactMetrics(prefix,rows){
+ const host=$(prefix+'Retail').closest('.hero-metrics'),month=months[state.current];
+ $(prefix+'Ratios')?.replaceChildren();
+ const shifted=offset=>kpiShiftMonth(month,offset);
+ const current=rows.find(row=>row.month===month),pm=rows.find(row=>row.month===shifted(-1)),py=rows.find(row=>row.month===shifted(-12));
+ host.innerHTML=compactMetricDefinitions(prefix).map(([label,source,key,type,id])=>{
+  const value=compactMetricValue(current,key),p=compactMetricChange(value,compactMetricValue(pm,key),type),y=compactMetricChange(value,compactMetricValue(py,key),type);
+  const formatted=value==null?'n/a':type==='share'?(value*100).toFixed(1)+'%':type==='ratio'?value.toFixed(2)+'×':value.toLocaleString('en-US',{maximumFractionDigits:0});
+  return `<article class="hero-metric${value==null?' metric-unavailable':''}" data-has-data="${value!=null}"><span class="metric-label">${label}</span><span class="metric-source">${compactMetricSource(source,compactMetricThrough(rows,key,month))}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(rows,key,month)}</div></article>`;
+ }).join('');
+ const breakdown=kpiBreakdownRows(prefix,month);
+ compactMetricDefinitions(prefix).forEach(([label,source,key,type,id])=>{
+  const entries=breakdown.map(([name,row,prior,year])=>{
+   const value=compactMetricValue(row,key);
+   return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type)];
+  });
+  addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
+ });
+ if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix);
+ let band=$(prefix+'Ratios');if(!band){band=document.createElement('section');band.id=prefix+'Ratios';band.className='hero-metrics ratio-band';band.setAttribute('aria-label','Monthly demand and conversion ratios');}
+ host.parentElement.querySelector('.insight-strip').insertAdjacentElement('afterend',band);
+ band.replaceChildren(...host.querySelectorAll('.ratio-metric'));
+ for(const [suffix,text] of [
+  ['Ratio','Above 1: search share exceeds retail sales share.'],
+  ['StockRatio','Above 1: inventory share exceeds retail sales share.'],
+  ['SalesSearch','Higher: more sales per indexed search unit—not a conversion %.'],
+  ['InventorySales','Higher: more inventory per monthly sale; slower sell-through.']
+ ]){const note=document.createElement('p');note.className='ratio-note';note.textContent=text;$(prefix+suffix).closest('.hero-metric').append(note);}
+ const conversion=$(prefix+'SalesSearch').closest('.hero-metric');conversion.title='Monthly SRS retail units divided by indexed Google search volume. Not a literal search-to-sale conversion percentage.';
+}
+const nativeRenderVehicleHero=renderVehicleHero;
+renderVehicleHero=function(model,segment,v){
+ nativeRenderVehicleHero(model,segment,v);
+ const key=contextRows().find(row=>row.family_key.split('__')[0]===norm(model))?.family_key;
+ renderCompactMetrics('hero',[...rowMap().values()].filter(row=>row.family_key===key));
+};

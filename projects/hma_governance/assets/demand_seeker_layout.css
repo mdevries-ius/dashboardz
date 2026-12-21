@@ -1,0 +1,65 @@
+/* Compact selection, analysis-only rail and owner-deck chart geometry. */
+body.hma-dashboard .app-shell { grid-template-columns:170px minmax(0,1fr); }
+body.hma-dashboard .app-shell::before { width:170px; }
+body.hma-dashboard .model-rail { padding:20px 14px; }
+body.hma-dashboard .model-rail .rail-eyebrow { color:#aeb7c4; margin-bottom:10px; }
+.analysis-links { display:grid; }
+.analysis-link { display:block; padding:14px 4px; color:#bfc6cf; text-decoration:none; border-bottom:1px solid #41464e; font-family:HyundaiHead,Arial,sans-serif; }
+.analysis-link[aria-current="location"] { color:#fff; box-shadow:inset 3px 0 #fff; padding-left:10px; }
+body.hma-dashboard .controls { margin:12px 20px 8px; padding:12px 14px 8px; gap:6px; }
+body.hma-dashboard .hero-metrics { margin:12px 20px; }
+body.hma-dashboard .insight-strip { margin:0 20px 10px; }
+body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; }
+body.hma-dashboard .controls .selector-grid > .control:first-child { display:block; }
+body.hma-dashboard .controls :is(.segment,#modelCount,.toggle-copy small) { display:none; }
+body.hma-dashboard .controls .select,body.hma-dashboard .controls .comp-picker > summary { height:34px; min-height:34px; }
+body.hma-dashboard .controls .special-control .toggle-wrap { min-height:34px; }
+body.hma-dashboard .controls .control > label,body.hma-dashboard .controls .control > .label { margin-bottom:4px; }
+body.hma-dashboard .hero-metrics .hero-metric.ratio-metric { grid-column:auto; }
+body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:span 2; display:block; min-height:140px; background:#d8dde2; border-color:var(--line); }
+body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:3 / span 2; min-height:100px; }
+body.hma-dashboard .hero-metrics.ratio-band { position:static; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:12px 20px; }
+body.hma-dashboard .ratio-band .metric-label { letter-spacing:0; }
+body.hma-dashboard .ratio-band .ratio-note { margin:6px 0 0; color:var(--muted); font:11px/1.4 HyundaiText,Arial,sans-serif; grid-row:5; }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metrics > .kpi-placeholder { background:#343a42; }
+body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin:0 20px 12px; }
+body.hma-dashboard #demandSeeker { padding:14px; scroll-margin-top:110px; }
+.demand-panel-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:14px; }
+body.hma-dashboard .demand-panel-head h2 { margin:0 0 4px; font:20px HyundaiHead,Arial,sans-serif; }
+body.hma-dashboard #demandPeriod { text-align:left; margin:0; }
+.demand-local-controls { display:flex; align-items:flex-end; gap:14px; }
+.demand-local-controls > label { display:grid; gap:3px; min-width:180px; }
+body.hma-dashboard .demand-local-controls .select { height:32px; min-height:32px; padding:0 8px; }
+body.hma-dashboard #demandSeeker .demand-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px!important; }
+body.hma-dashboard #demandSeeker .demand-grid h3 { min-height:0; margin:0 0 3px; font-family:HyundaiHead,Arial,sans-serif; font-size:20px!important; line-height:1.25; }
+.demand-caption { min-height:28px; margin:0; color:var(--muted); line-height:1.35; }
+body.hma-dashboard #demandSeeker .demand-grid svg { width:100%; height:auto; max-height:none; aspect-ratio:870 / 529; min-height:260px; }
+body.hma-dashboard #demandSeeker svg .demand-tick { font-family:HyundaiText,Arial,sans-serif; font-size:12px!important; fill:var(--muted); }
+body.hma-dashboard #demandSeeker svg .demand-axis { font-family:HyundaiText,Arial,sans-serif; font-size:14px!important; fill:var(--ink); }
+body.hma-dashboard #demandSeeker svg .demand-point-label { font-family:HyundaiText,Arial,sans-serif; font-size:12px!important; fill:var(--ink); paint-order:stroke; stroke:var(--paper); stroke-width:3px; }
+.demand-gridline { stroke:var(--line); stroke-width:1; }
+.demand-reference-line { stroke:#84929f; stroke-width:1.5; stroke-dasharray:6 5; }
+.demand-mark { cursor:help; }
+.demand-hit { cursor:help; }
+.demand-center { fill:var(--ink); stroke:var(--paper); stroke-width:1; }
+body.hma-dashboard[data-dashboard-theme="dark"] { --demand-geo:#9fc7ff; }
+.demand-tooltip { position:fixed; z-index:10000; pointer-events:none; max-width:min(320px,calc(100vw - 16px)); background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:10px 12px; box-shadow:0 6px 24px #0005; font:12px/1.5 HyundaiText,Arial,sans-serif; }
+.demand-tooltip[hidden] { display:none; }
+body.hma-dashboard .hero-metrics > .trim-mix-card { padding-bottom:8px; }
+body.hma-dashboard .trim-mix-title { margin-bottom:6px; }
+body.hma-dashboard .trim-mix-row { padding:3px 0; }
+body.hma-dashboard .hero-metrics > .hero-metric { grid-template-rows:16px 16px 76px auto; }
+body.hma-dashboard .hero-metrics .metric-source { min-height:16px; }
+.kpi-sort { border:0; background:transparent; color:inherit; font:inherit; text-align:inherit; padding:0; cursor:pointer; }
+.kpi-sort:hover { text-decoration:underline; }
+.kpi-sort:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+.source-details > summary { display:list-item; }
+.refresh-exposed { margin-left:16px; font-weight:400; color:var(--muted); }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric .metric-comparison > span { color:var(--muted)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric :is(.trim-mix-title > span,.trim-mix-row > span) { color:var(--ink)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric :is(.trim-mix-title > span:last-child,.trim-mix-labels > span) { color:var(--muted)!important; }
+body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark[fill="#002060"] { stroke:#b7d4ff; stroke-width:2px; }
+body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark:focus { stroke:#fff; }
+@media(max-width:1150px) { body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 14px; } }
+@media(max-width:900px) { body.hma-dashboard .app-shell { display:block; } body.hma-dashboard .demand-panel-head { flex-wrap:wrap; } body.hma-dashboard .model-rail { display:block; position:static; height:auto; padding:0 12px; } body.hma-dashboard .model-rail .rail-eyebrow { display:none; } .analysis-links { display:flex; } .analysis-link { flex:1; padding:11px 10px; } }
+@media(max-width:700px) { body.hma-dashboard :is(.controls,.hero-metrics,.insight-strip) { margin-left:12px; margin-right:12px; } body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin-left:12px; margin-right:12px; } body.hma-dashboard #demandSeeker .demand-grid { grid-template-columns:1fr; } body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:1/-1; } body.hma-dashboard .hero-metrics.ratio-band { grid-template-columns:repeat(2,minmax(0,1fr)); } .refresh-exposed { display:block; margin:4px 0 0; } }

@@ -1,0 +1,27 @@
+body.sidebar-preview :is(main.page,#brandDashboard) { display:grid; grid-template-columns:minmax(0,1fr) var(--insight-width,340px); align-items:start; gap:12px; padding:0 20px 20px; }
+body.sidebar-preview :is(main.page,#brandDashboard)[hidden] { display:none; }
+body.sidebar-preview :is(main.page,#brandDashboard) > .vehicle-hero { grid-column:1/-1; margin:0 -20px; }
+body.sidebar-preview :is(main.page,#brandDashboard) > .controls { grid-column:1/-1; margin:0; }
+body.sidebar-preview :is(main.page,#brandDashboard) > .hero-metrics { grid-column:1; margin:0; }
+body.sidebar-preview :is(#modelDemandMount,#brandDemandMount) { grid-column:1!important; margin:0; }
+body.sidebar-preview .dashboard-insight-column { grid-column:2; grid-row:3/span 4; display:grid; gap:12px; min-width:0; position:relative; }
+.insight-resizer { position:absolute; top:0; bottom:0; left:-10px; width:8px; cursor:col-resize; touch-action:none; border-radius:3px; }
+.insight-resizer::before { content:''; position:absolute; left:3px; width:2px; top:12px; height:48px; background:var(--muted); opacity:.5; }
+.insight-resizer:is(:hover,:focus-visible) { background:var(--line); outline:1px solid var(--cyan); }
+body.resizing-insights { cursor:col-resize; user-select:none; }
+body.sidebar-preview .dashboard-insight-column > section { background:var(--paper); padding:16px; margin:0; border:1px solid var(--line); }
+body.sidebar-preview .dashboard-insight-column h2 { margin:0 0 10px; font:11px/1.4 HyundaiText,Arial,sans-serif; font-size:11px!important; letter-spacing:.12em; color:var(--navy); }
+body.sidebar-preview .dashboard-insight-column .insight-summary > strong { font-size:17px!important; }
+body.sidebar-preview .dashboard-insight-column :is(.insight-detail,.insight-implication) { font-size:13px!important; line-height:1.55; }
+body.sidebar-preview .dashboard-insight-column .insight-controls { position:static; margin-top:10px; }
+body.sidebar-preview .dashboard-insight-column .insight-sources { padding:0; }
+body.sidebar-preview .news-list { display:block; padding:0; margin:0; list-style:none; }
+body.sidebar-preview .news-item { margin:0 0 14px; }
+body.sidebar-preview .news-item a { font-size:13px!important; color:var(--ink); }
+body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:minmax(70px,1fr) 144px; grid-template-rows:auto; min-height:76px; }
+body.sidebar-preview .hero-metrics > .hero-metric { grid-template-rows:16px 28px auto auto; }
+body.sidebar-preview .ratio-band .metric-label { font-size:10px!important; line-height:13px; }
+body.sidebar-preview .ratio-band > .hero-metric { grid-template-rows:28px 28px auto auto; }
+@media(max-width:1250px) { body.sidebar-preview #demandSeeker .demand-grid { grid-template-columns:1fr!important; } }
+@media(max-width:1700px) { body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:1fr; grid-template-rows:auto auto; min-height:0; } }
+@media(max-width:900px) { body.sidebar-preview :is(main.page,#brandDashboard) { display:block; padding:0 12px; } body.sidebar-preview :is(main.page,#brandDashboard) > :is(.controls,.hero-metrics,.dashboard-insight-column) { margin:12px 0; } .insight-resizer { display:none; } }
