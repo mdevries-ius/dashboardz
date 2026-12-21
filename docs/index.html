@@ -403,6 +403,9 @@ body.hma-dashboard .controls .special-control .toggle-wrap { min-height:34px; }
 body.hma-dashboard .controls .control > label,body.hma-dashboard .controls .control > .label { margin-bottom:4px; }
 body.hma-dashboard .hero-metrics .hero-metric.ratio-metric { grid-column:auto; }
 body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:span 2; display:block; min-height:140px; background:#d8dde2; border-color:var(--line); }
+body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:3 / span 2; min-height:100px; }
+body.hma-dashboard .hero-metrics.ratio-band { position:static; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:12px 20px; }
+body.hma-dashboard .ratio-band .metric-label { letter-spacing:0; }
 body.hma-dashboard[data-dashboard-theme="dark"] .hero-metrics > .kpi-placeholder { background:#343a42; }
 body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin:0 20px 12px; }
 body.hma-dashboard #demandSeeker { padding:14px; scroll-margin-top:110px; }
@@ -415,13 +418,28 @@ body.hma-dashboard .demand-local-controls .select { height:32px; min-height:32px
 body.hma-dashboard #demandSeeker .demand-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px!important; }
 body.hma-dashboard #demandSeeker .demand-grid h3 { min-height:0; margin:0 0 3px; font-family:HyundaiHead,Arial,sans-serif; font-size:20px!important; line-height:1.25; }
 .demand-caption { min-height:28px; margin:0; color:var(--muted); line-height:1.35; }
-body.hma-dashboard #demandSeeker .demand-grid svg { width:100%; height:auto; max-height:380px; aspect-ratio:870 / 529; }
-body.hma-dashboard #demandSeeker svg .demand-tick { font-family:HyundaiText,Arial,sans-serif; font-size:18px!important; fill:var(--muted); }
-body.hma-dashboard #demandSeeker svg .demand-axis { font-family:HyundaiText,Arial,sans-serif; font-size:22px!important; fill:var(--ink); }
-body.hma-dashboard #demandSeeker svg .demand-point-label { font-family:HyundaiText,Arial,sans-serif; font-size:18px!important; fill:var(--ink); paint-order:stroke; stroke:var(--paper); stroke-width:3px; }
+body.hma-dashboard #demandSeeker .demand-grid svg { width:100%; height:auto; max-height:none; aspect-ratio:870 / 529; min-height:260px; }
+body.hma-dashboard #demandSeeker svg .demand-tick { font-family:HyundaiText,Arial,sans-serif; font-size:12px!important; fill:var(--muted); }
+body.hma-dashboard #demandSeeker svg .demand-axis { font-family:HyundaiText,Arial,sans-serif; font-size:14px!important; fill:var(--ink); }
+body.hma-dashboard #demandSeeker svg .demand-point-label { font-family:HyundaiText,Arial,sans-serif; font-size:12px!important; fill:var(--ink); paint-order:stroke; stroke:var(--paper); stroke-width:3px; }
 .demand-gridline { stroke:var(--line); stroke-width:1; }
 .demand-reference-line { stroke:#84929f; stroke-width:1.5; stroke-dasharray:6 5; }
 .demand-mark { cursor:help; }
+.demand-hit { cursor:help; }
+.demand-center { fill:var(--ink); stroke:var(--paper); stroke-width:1; }
+body.hma-dashboard[data-dashboard-theme="dark"] { --demand-geo:#9fc7ff; }
+.demand-tooltip { position:fixed; z-index:10000; pointer-events:none; max-width:min(320px,calc(100vw - 16px)); background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:10px 12px; box-shadow:0 6px 24px #0005; font:12px/1.5 HyundaiText,Arial,sans-serif; }
+.demand-tooltip[hidden] { display:none; }
+body.hma-dashboard .hero-metrics > .trim-mix-card { padding-bottom:8px; }
+body.hma-dashboard .trim-mix-title { margin-bottom:6px; }
+body.hma-dashboard .trim-mix-row { padding:3px 0; }
+body.hma-dashboard .hero-metrics > .hero-metric { grid-template-rows:16px 16px 76px auto; }
+body.hma-dashboard .hero-metrics .metric-source { min-height:16px; }
+.kpi-sort { border:0; background:transparent; color:inherit; font:inherit; text-align:inherit; padding:0; cursor:pointer; }
+.kpi-sort:hover { text-decoration:underline; }
+.kpi-sort:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+.source-details > summary { display:list-item; }
+.refresh-exposed { margin-left:16px; font-weight:400; color:var(--muted); }
 body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric .metric-comparison > span { color:var(--muted)!important; }
 body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric :is(.trim-mix-title > span,.trim-mix-row > span) { color:var(--ink)!important; }
 body.hma-dashboard[data-dashboard-theme="dark"] .hero-metric :is(.trim-mix-title > span:last-child,.trim-mix-labels > span) { color:var(--muted)!important; }
@@ -429,7 +447,7 @@ body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark[fill="#002060"] { s
 body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark:focus { stroke:#fff; }
 @media(max-width:1150px) { body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 14px; } }
 @media(max-width:900px) { body.hma-dashboard .app-shell { display:block; } body.hma-dashboard .demand-panel-head { flex-wrap:wrap; } body.hma-dashboard .model-rail { display:block; position:static; height:auto; padding:0 12px; } body.hma-dashboard .model-rail .rail-eyebrow { display:none; } .analysis-links { display:flex; } .analysis-link { flex:1; padding:11px 10px; } }
-@media(max-width:700px) { body.hma-dashboard :is(.controls,.hero-metrics,.insight-strip) { margin-left:12px; margin-right:12px; } body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin-left:12px; margin-right:12px; } body.hma-dashboard #demandSeeker .demand-grid { grid-template-columns:1fr; } body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:1/-1; } body.hma-dashboard #demandSeeker svg :is(.demand-tick,.demand-point-label) { font-size:28px!important; } body.hma-dashboard #demandSeeker svg .demand-axis { font-size:32px!important; } }
+@media(max-width:700px) { body.hma-dashboard :is(.controls,.hero-metrics,.insight-strip) { margin-left:12px; margin-right:12px; } body.hma-dashboard .controls .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin-left:12px; margin-right:12px; } body.hma-dashboard #demandSeeker .demand-grid { grid-template-columns:1fr; } body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:1/-1; } body.hma-dashboard .hero-metrics.ratio-band { grid-template-columns:repeat(2,minmax(0,1fr)); } .refresh-exposed { display:block; margin:4px 0 0; } }
 
 </style>
 </head>
@@ -447,7 +465,7 @@ body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark:focus { stroke:#fff
       <div class="control"><div class="label"><span>Compare vehicles</span></div><details class="comp-picker" id="compPicker"><summary id="compSummary">All vehicles</summary><div class="comp-menu"><div class="comp-actions"><button type="button" id="showGovernance">DISPLAY MODELS</button><button type="button" id="showAll">SHOW ALL</button><button type="button" id="showNone">CLEAR</button></div><div id="compOptions"></div></div></details></div>
       <div class="control special-control"><label for="specialToggle">Search segmentation</label><div class="toggle-wrap"><label class="switch"><input id="specialToggle" type="checkbox"><span class="track"></span></label><div class="toggle-copy"><strong>Special segmentation</strong><small id="segmentMode">Approved custom sets</small></div></div></div>
     </div>
-    <div class="control-source"><details class="source-details"><summary>Sources &amp; Refresh</summary><!-- BEGIN APPROVED SOURCE DISCLOSURE --><div class="source-provenance"><p><strong>Dashboard data snapshot refreshed:</strong> <time datetime="2026-12-17T01:18:04.251046+00:00">Dec 17, 2026 · 01:18:04 UTC</time></p><p>This is the extraction timestamp, not the underlying tables’ last-update time.</p><table><thead><tr><th>Measure</th><th>Databricks table</th></tr></thead><tbody><tr><th scope="row">Model search (Google AdOps daily)</th><td><code>ius_unity_prod.google_datamart.ad_opportunity_regional_daily</code></td></tr><tr><th scope="row">Regional / brand search (Google AdOps monthly)</th><td><code>ius_unity_prod.sandbox.agent_googleadops_monthly</code></td></tr><tr><th scope="row">Retail sales &amp; share (Urban Science/SRS)</th><td><code>SRS completed-month retail</code></td></tr><tr><th scope="row">Inventory &amp; weighted price (Cloud Theory)</th><td><code>ius_unity_prod.sandbox.agent_cloudtheory</code></td></tr><tr><th scope="row">Trim allocation by price band (Cloud Theory)</th><td><code>ius_unity_prod.cloudtheory_datamart.inv_by_dma_monthly</code></td></tr><tr><th scope="row">Incentives (Cox Automotive)</th><td><code>ius_unity_prod.sandbox.cox_alldataalltime</code></td></tr></tbody></table></div><!-- END APPROVED SOURCE DISCLOSURE --><p class="source-method" id="methodText"></p><span id="refreshDate" hidden></span></details></div>
+    <div class="control-source"><details class="source-details"><summary>Sources &amp; Refresh<span class="refresh-exposed">Dashboard data refreshed: <time datetime="2026-12-17T01:18:04.251046+00:00">Dec 17, 2026 · 01:18:04 UTC</time></span></summary><!-- BEGIN APPROVED SOURCE DISCLOSURE --><div class="source-provenance"><p><strong>Dashboard data snapshot refreshed:</strong> <time datetime="2026-12-17T01:18:04.251046+00:00">Dec 17, 2026 · 01:18:04 UTC</time></p><p>This is the extraction timestamp, not the underlying tables’ last-update time.</p><table><thead><tr><th>Measure</th><th>Databricks table</th></tr></thead><tbody><tr><th scope="row">Model search (Google AdOps daily)</th><td><code>ius_unity_prod.google_datamart.ad_opportunity_regional_daily</code></td></tr><tr><th scope="row">Regional / brand search (Google AdOps monthly)</th><td><code>ius_unity_prod.sandbox.agent_googleadops_monthly</code></td></tr><tr><th scope="row">Retail sales &amp; share (Urban Science/SRS)</th><td><code>SRS completed-month retail</code></td></tr><tr><th scope="row">Inventory &amp; weighted price (Cloud Theory)</th><td><code>ius_unity_prod.sandbox.agent_cloudtheory</code></td></tr><tr><th scope="row">Trim allocation by price band (Cloud Theory)</th><td><code>ius_unity_prod.cloudtheory_datamart.inv_by_dma_monthly</code></td></tr><tr><th scope="row">Incentives (Cox Automotive)</th><td><code>ius_unity_prod.sandbox.cox_alldataalltime</code></td></tr></tbody></table></div><!-- END APPROVED SOURCE DISCLOSURE --><p class="source-method" id="methodText"></p><span id="refreshDate" hidden></span></details></div>
   </section>
   <section class="insight-strip" aria-live="polite" aria-labelledby="insightHeading">
     <div><span class="insight-eyebrow">EXECUTIVE READOUT</span><p class="insight-summary" id="insightHeading"></p></div>
@@ -459,7 +477,7 @@ body.hma-dashboard[data-dashboard-theme="dark"] .demand-mark:focus { stroke:#fff
 <div class="demand-panel-head"><div><h2>Demand Seeker</h2><div id="demandPeriod" class="hint"></div></div>
 <div class="demand-local-controls"><label>Geography<select id="demandGeo" class="select"></select></label>
 <details class="comp-picker" id="demandPeerPicker" hidden><summary>Compare OEMs</summary><div class="comp-menu" id="demandModels"></div></details></div></div>
-<div class="demand-grid"><div><h3 id="demandNationalTitle"></h3><div class="demand-caption" aria-hidden="true">&nbsp;</div><svg id="demandNationalPlot" class="chart" role="img" aria-label="National retail and search shares, inventory bubble area"></svg></div>
+<div class="demand-grid"><div><h3 id="demandNationalTitle"></h3><div class="demand-caption">Retail vs search share · bubble area = inventory share</div><svg id="demandNationalPlot" class="chart" role="img" aria-label="National retail and search shares, inventory bubble area"></svg></div>
 <div><h3 id="demandGeoTitle"></h3><div id="demandBenchmark" class="demand-caption"></div><svg id="demandGeoPlot" class="chart" role="img" aria-label="Geography retail and search shares, inventory bubble area"></svg></div></div></section></div>
 <input id="movementToggle" type="checkbox" hidden>
 </main>
@@ -612321,7 +612339,7 @@ function periodLabel(index=state.current){const current=months[index];if(state.c
 function liveInsight(model,v){if(!v)return`${model} insight is unavailable for this selection.`;if(state.view==='momentum')return`${model} search share changed ${delta(v.x)}, while retail share changed ${delta(v.y)} across the selected comparison.`;if(state.view==='positions')return`${model} holds ${pct(v.search_share)} search share and ${pct(v.retail_share)} retail share in the selected month.`;if(state.view==='efficiency')return`${model} search-to-retail share stands at ${v.searchRetailRatio==null?'n/a':v.searchRetailRatio.toFixed(2)+'×'}, while inventory-to-retail share stands at ${v.inventoryRetailRatio==null?'n/a':v.inventoryRetailRatio.toFixed(2)+'×'}.`;return`${model} sales velocity stands at ${v.salesInventoryVelocity==null?'n/a':v.salesInventoryVelocity.toFixed(2)}, while conversion stands at ${v.salesSearchConversion==null?'n/a':v.salesSearchConversion.toFixed(2)}.`}
 function liveInsightDetail(model,v){if(!v)return'No additional cross-source evidence is available for this selection.';const inventoryChange=v.inventory_share!=null&&v.prior_inventory_share!=null?(v.inventory_share-v.prior_inventory_share)*100:null,volumeChange=state.comparison==='mom'?v.retailVolumeMom:state.comparison==='yoy'?v.retailVolumeYoy:state.comparison==='cytd'?v.retailVolumeCytd:v.retailVolume3ma,volumeText=volumeChange==null?'n/a':(volumeChange>0?'+':'')+volumeChange.toFixed(1)+'%';return`Inventory share changed ${delta(inventoryChange)}, while SRS retail units changed ${volumeText}.`}
 function renderInsight(model,v,target='insightHeading',cacheKey=null){const key=cacheKey||[model,months[state.current],state.comparison,model==='Hyundai'?'special':state.special?'special':'standard'].join('|'),selected=INSIGHT_CACHE.insights?.[key],headline=selected?.headline||liveInsight(model,v),support=selected?.detail||liveInsightDetail(model,v),implication=selected?.potential_implications||'',sources=selected?.sources?.length?selected.sources:['Google AdOps','SRS Sales','CloudTheory Inventory'],box=$(target),headlineNode=document.createElement('strong'),supportNode=document.createElement('span'),implicationNode=document.createElement('span'),implicationLabel=document.createElement('strong'),sourceNode=document.createElement('span');headlineNode.textContent=headline;supportNode.className='insight-detail';supportNode.textContent=' '+support;implicationNode.className='insight-implication';implicationLabel.textContent='Potential implications: ';implicationNode.append(implicationLabel,document.createTextNode(implication));sourceNode.className='insight-sources';sourceNode.append(document.createTextNode('Sources: '+sources.join(' · ')));box.replaceChildren(headlineNode,supportNode);if(implication)box.append(implicationNode);box.append(sourceNode);const headlineDate=selected?.headline_generated_at||INSIGHT_CACHE.headline_generated_at||INSIGHT_CACHE.generated_at,dataDate=INSIGHT_CACHE.data_generated_at,fmtDate=value=>value?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(new Date(value)):'Unavailable';$('insightStatus').replaceChildren(el('span',{},'Headline '+fmtDate(headlineDate)+' · Data '+fmtDate(dataDate)))}
-function renderModelRail(){modelRail.replaceChildren();for(const [key,title] of [['demand-seeker','Demand Seeker'],['exec-summary','Exec Summary']]){const link=document.createElement('a');link.className='analysis-link';link.href='#'+key;link.textContent=title;link.dataset.analysis=key;link.onclick=event=>{event.preventDefault();selectAnalysis(key);};modelRail.append(link);}}
+function renderModelRail(){modelRail.replaceChildren();for(const [key,title] of [['exec-summary','Exec Summary'],['demand-seeker','Demand Seeker']]){const link=document.createElement('a');link.className='analysis-link';link.href='#'+key;link.textContent=title;link.dataset.analysis=key;link.onclick=event=>{event.preventDefault();selectAnalysis(key);};modelRail.append(link);}}
 function renderVehicleHero(model,segment,v){$('heroModel').textContent=model;$('heroSegment').textContent=(segment||'Segment unavailable')+' · '+fmtMonth(months[state.current]);$('heroRetail').textContent=pct(v?.retail_share);$('heroSearch').textContent=pct(v?.search_share);$('heroInventory').textContent=pct(v?.inventory_share);$('heroRatio').textContent=v?.searchRetailRatio==null?'n/a':v.searchRetailRatio.toFixed(2)+'×';renderModelRail()}
 function render(){
  if(state.brand){renderBrandDashboard();syncDashboardSection();return;}
@@ -612569,9 +612587,9 @@ function renderSupplementalMetrics(host,prefix){
  const current=trimAllocation(prefix,month),shift=n=>{const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},prior=trimAllocation(prefix,shift(-1)),year=trimAllocation(prefix,shift(-12));
  const delta=(a,b)=>a==null||b==null?'n/a':((a-b)*100>=0?'+':'')+((a-b)*100).toFixed(2);
  const mix=document.createElement('article');mix.className='hero-metric trim-mix-card'+(current.every(value=>value==null)?' metric-unavailable':'');
- mix.innerHTML='<div class="trim-mix-title"><span>TRIM MIX BY PRICE BAND</span><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels"><span>Price band</span><span>Alloc.</span><span>M/M · pp</span><span>Y/Y · pp</span></div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row"><span>${label}</span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span></div>`).join('')+'<p class="trim-mix-note">CloudTheory priced in-stock inventory by price band. Brand and model price indices compare weighted advertised price with the matched inventory-weighted native-segment benchmark; 100 = parity.</p>';
+ mix.innerHTML='<div class="trim-mix-title"><span>TRIM MIX BY PRICE BAND</span><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels">'+['Price band','Alloc.','M/M · pp','Y/Y · pp'].map((label,i)=>`<span><button type="button" class="kpi-sort" data-column="${i}" data-label="${label}">${label}</button></span>`).join('')+'</div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row" data-band="${i}"><span>${label}</span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span></div>`).join('');
  const ratioAnchor=host.children[10];host.insertBefore(mix,ratioAnchor);
- for(const card of Array.from(host.children).slice(-2))card.classList.add('ratio-metric');
+ for(const card of Array.from(host.children).slice(-4))card.classList.add('ratio-metric');
  const reserved=document.createElement('article');reserved.className='hero-metric kpi-placeholder';reserved.setAttribute('aria-label','Reserved analysis space');reserved.setAttribute('aria-disabled','true');host.append(reserved);
 }
 
@@ -612584,10 +612602,14 @@ function compactMetricDefinitions(prefix){return [
  ['Search volume (indexed)','Google AdOps','search_volume','volume',prefix+'Demand'],
  ['Share of search (SOS)','Google AdOps','search_share','share',prefix+'Search'],
  ['Search : Retail','Google AdOps / SRS','searchRatio','ratio',prefix+'Ratio'],
- ['Inventory : Retail','CloudTheory / SRS','stockRatio','ratio',prefix+'StockRatio']
+ ['Inventory : Retail','CloudTheory / SRS','stockRatio','ratio',prefix+'StockRatio'],
+ ['Monthly conversion · Sales / Search','SRS / Google AdOps','salesSearch','ratio',prefix+'SalesSearch'],
+ ['Turn rate · Inventory / Sales','CloudTheory / SRS','inventorySales','ratio',prefix+'InventorySales']
 ];}
 function compactMetricValue(row,key){
  if(!row)return null;
+ if(key==='salesSearch')return row.search_volume>0&&Number.isFinite(row.retail_units)?row.retail_units/row.search_volume:null;
+ if(key==='inventorySales')return row.retail_units>0&&Number.isFinite(row.inventory_units)?row.inventory_units/row.retail_units:null;
  const value=key==='searchRatio'?(row.retail_share>0&&Number.isFinite(row.search_share)?row.search_share/row.retail_share:null):key==='stockRatio'?(row.retail_share>0&&Number.isFinite(row.inventory_share)?row.inventory_share/row.retail_share:null):row[key];
  return Number.isFinite(value)?value:null;
 }
@@ -612627,8 +612649,9 @@ function addKpiBreakdown(card,label,entries){
  details.ontoggle=()=>button.setAttribute('aria-expanded',String(details.open));
  const heading=table.createTHead().insertRow(),body=table.createTBody();
  table.setAttribute('aria-label',label+' by vehicle');
- for(const title of ['Vehicle','Value','M/M','Y/Y']){
-  const cell=document.createElement('th');cell.scope='col';cell.textContent=title;heading.append(cell);
+ for(const [index,title] of ['Vehicle','Value','M/M','Y/Y'].entries()){
+  const cell=document.createElement('th');cell.scope='col';cell.setAttribute('aria-sort','none');
+  const sort=document.createElement('button');sort.type='button';sort.className='kpi-sort';sort.dataset.column=index;sort.dataset.label=title;sort.textContent=title;cell.append(sort);heading.append(cell);
  }
  if(!entries.length){const cell=body.insertRow().insertCell();cell.colSpan=4;cell.textContent='No comparable vehicle data';}
  for(const [name,value,mom,yoy] of entries){
@@ -612659,6 +612682,7 @@ function kpiBreakdownRows(prefix,month){
 
 function renderCompactMetrics(prefix,rows){
  const host=$(prefix+'Retail').closest('.hero-metrics'),month=months[state.current];
+ $(prefix+'Ratios')?.replaceChildren();
  const shifted=offset=>kpiShiftMonth(month,offset);
  const current=rows.find(row=>row.month===month),pm=rows.find(row=>row.month===shifted(-1)),py=rows.find(row=>row.month===shifted(-12));
  host.innerHTML=compactMetricDefinitions(prefix).map(([label,source,key,type,id])=>{
@@ -612675,6 +612699,9 @@ function renderCompactMetrics(prefix,rows){
   addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
  });
  if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix);
+ let band=$(prefix+'Ratios');if(!band){band=document.createElement('section');band.id=prefix+'Ratios';band.className='hero-metrics ratio-band';band.setAttribute('aria-label','Monthly demand and conversion ratios');host.parentElement.insertBefore(band,host.parentElement.querySelector('.insight-strip'));}
+ band.replaceChildren(...host.querySelectorAll('.ratio-metric'));
+ const conversion=$(prefix+'SalesSearch').closest('.hero-metric');conversion.title='Monthly SRS retail units divided by indexed Google search volume. Not a literal search-to-sale conversion percentage.';
 }
 const nativeRenderVehicleHero=renderVehicleHero;
 renderVehicleHero=function(model,segment,v){
@@ -612728,34 +612755,44 @@ function demandSeekerDomains(values,benchmark,kind,model){
  if(kind==='national'){const min=Math.min(result.x.min,result.y.min),max=Math.max(result.x.max,result.y.max);result.x={...result.x,min,max};result.y={...result.y,min,max};}return result;
 }
 function drawDemandSeeker(id,rows,benchmark,kind,model){
- const svg=$(id),spec=DEMAND_REFERENCE[kind],width=spec.width,height=spec.height;
+ const svg=$(id),spec=DEMAND_REFERENCE[kind],width=Math.max(280,svg.getBoundingClientRect().width),height=Math.max(260,width*spec.height/spec.width);
+ svg._demandArgs=[id,rows,benchmark,kind,model];svg._demandWidth=width;
  svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.replaceChildren();
- const L=spec.plot.x*width,T=spec.plot.y*height,W=spec.plot.w*width,H=spec.plot.h*height,valid=r=>Number.isFinite(r?.retail_share)&&Number.isFinite(r?.search_share);
+ const L=Math.max(64,spec.plot.x*width),T=20,W=width-L-24,H=height-T-48,valid=r=>Number.isFinite(r?.retail_share)&&Number.isFinite(r?.search_share);
  rows=rows.filter(row=>valid(row.b));svg.append(el('rect',{x:1,y:1,width:width-2,height:height-2,fill:'none',stroke:'var(--line)',class:'demand-frame'}));
  if(!rows.length){svg.append(el('text',{x:width/2,y:height/2,'text-anchor':'middle',class:'demand-axis'},'No observations for the selected period'));return;}
  const domain=demandSeekerDomains(rows.map(r=>r.b),benchmark,kind,model),x=v=>L+(v-domain.x.min)/(domain.x.max-domain.x.min)*W,y=v=>T+H-(v-domain.y.min)/(domain.y.max-domain.y.min)*H;
  for(const [axis,d] of Object.entries(domain)){
   const step=Math.max(d.step,(d.max-d.min)/10),count=Math.floor((d.max-d.min)/step+.00001);
   for(let i=0;i<=count;i++){const value=d.min+i*step;
-   if(axis==='x')svg.append(el('line',{x1:x(value),x2:x(value),y1:T,y2:T+H,class:'demand-gridline'}),el('text',{x:x(value),y:T+H+25,'text-anchor':'middle',class:'demand-tick'},pct(value)));
-   else svg.append(el('line',{x1:L,x2:L+W,y1:y(value),y2:y(value),class:'demand-gridline'}),el('text',{x:L-10,y:y(value)+6,'text-anchor':'end',class:'demand-tick'},pct(value)));
+   if(axis==='x')svg.append(el('line',{x1:x(value),x2:x(value),y1:T,y2:T+H,class:'demand-gridline'}),el('text',{x:x(value),y:T+H+18,'text-anchor':'middle',class:'demand-tick'},pct(value)));
+   else svg.append(el('line',{x1:L,x2:L+W,y1:y(value),y2:y(value),class:'demand-gridline'}),el('text',{x:L-8,y:y(value)+4,'text-anchor':'end',class:'demand-tick'},pct(value)));
   }
  }
  if(kind==='national'){const lo=Math.max(domain.x.min,domain.y.min),hi=Math.min(domain.x.max,domain.y.max);svg.append(el('line',{x1:x(lo),y1:y(lo),x2:x(hi),y2:y(hi),class:'demand-reference-line'}));}
  else if(valid(benchmark))svg.append(el('line',{x1:x(benchmark.retail_share),x2:x(benchmark.retail_share),y1:T,y2:T+H,class:'demand-reference-line'}),el('line',{x1:L,x2:L+W,y1:y(benchmark.search_share),y2:y(benchmark.search_share),class:'demand-reference-line'}));
- svg.append(el('text',{x:L+W/2,y:height-9,'text-anchor':'middle',class:'demand-axis'},'Share of Market'),el('text',{transform:'translate(28 '+(T+H/2)+') rotate(-90)','text-anchor':'middle',class:'demand-axis'},'Share of Search'));
- const maxStock=Math.max(.001,...rows.map(r=>Number.isFinite(r.b.inventory_share)?r.b.inventory_share:0)),maxRadius=Math.min(W,H)*.25*spec.bubbleScale/100,labels=[];
+ svg.append(el('text',{x:L+W/2,y:height-9,'text-anchor':'middle',class:'demand-axis'},'Share of Market'),el('text',{transform:'translate(15 '+(T+H/2)+') rotate(-90)','text-anchor':'middle',class:'demand-axis'},'Share of Search'));
+ const maxStock=Math.max(.001,...rows.map(r=>Number.isFinite(r.b.inventory_share)?r.b.inventory_share:0)),maxRadius=Math.min(W,H)*.25*spec.bubbleScale/100*.8,labels=[];
  for(const {b,name,focus} of rows){
-  const hasStock=Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):4,cx=x(b.retail_share),cy=y(b.search_share),color=kind==='geo'||focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F';
+  const hasStock=Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):5,cx=x(b.retail_share),cy=y(b.search_share),color=kind==='geo'?'var(--demand-geo,#002060)':focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F';
   const description=name+' · SOM '+pct(b.retail_share)+' · SOS '+pct(b.search_share)+' · Inventory share '+pct(b.inventory_share);
-  const dot=el('circle',{cx,cy,r,fill:hasStock?color:'none','fill-opacity':.4,stroke:color,'stroke-width':focus?2:1,class:'demand-mark',tabindex:'0','aria-label':description});
-  const enter=event=>{tooltip.textContent=description;tooltip.classList.add('show');if(event.type==='focus'){const box=dot.getBoundingClientRect();moveTip({clientX:box.right,clientY:box.top});}else moveTip(event);};
-  dot.addEventListener('pointerenter',enter);dot.addEventListener('pointermove',moveTip);dot.addEventListener('pointerleave',hideTip);dot.addEventListener('focus',enter);dot.addEventListener('blur',hideTip);
-  const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'middle',class:'demand-point-label','pointer-events':'none'},name);svg.append(dot,text);labels.push({node:text,cx,cy,r,isTarget:focus});
+  const dot=el('circle',{cx,cy,r,fill:hasStock?color:'none','fill-opacity':.4,stroke:color,'stroke-width':focus?2:1.5,class:'demand-mark',tabindex:'0','aria-label':description});
+  dot.append(el('title',{},description));
+  const hit=el('circle',{cx,cy,r:Math.max(10,r),fill:'transparent',class:'demand-hit','aria-hidden':'true'});
+  const move=event=>{const tip=demandHover(),box=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-box.width-8,event.clientX+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-box.height-8,event.clientY+14))+'px';};
+  const enter=event=>{const tip=demandHover();tip.textContent=description;tip.hidden=false;if(event.type==='focus'){const box=dot.getBoundingClientRect();move({clientX:box.right,clientY:box.top});}else move(event);};
+  const leave=()=>demandHover().hidden=true;
+  for(const node of [dot,hit]){node.addEventListener('pointerenter',enter);node.addEventListener('pointermove',move);node.addEventListener('pointerleave',leave);}
+  dot.addEventListener('focus',enter);dot.addEventListener('blur',leave);
+  const center=el('circle',{cx,cy,r:2.5,class:'demand-center','pointer-events':'none'});
+  const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'start',class:'demand-point-label','pointer-events':'none'},name);svg.append(dot,center,hit,text);labels.push({node:text,cx,cy,r,isTarget:focus});
  }
  placeLabels(labels,{left:L,top:T,right:L+W,bottom:T+H});
 }
 $('demandGeo').onchange=renderDemandSeeker;
+function demandHover(){let tip=$('demandHover');if(!tip){tip=document.createElement('div');tip.id='demandHover';tip.className='demand-tooltip';tip.role='tooltip';tip.hidden=true;document.body.append(tip);}return tip;}
+const demandResize=new ResizeObserver(entries=>{for(const {target} of entries){if(target._demandArgs&&target.getBoundingClientRect().width>0&&Math.abs(target.getBoundingClientRect().width-target._demandWidth)>1)drawDemandSeeker(...target._demandArgs);}});
+for(const id of ['demandNationalPlot','demandGeoPlot'])demandResize.observe($(id));
 
 // Two analysis anchors share the current Brand/model selection and one file.
 function markAnalysis(key){
@@ -612779,6 +612816,17 @@ document.querySelectorAll('[data-brand-home]').forEach(button=>button.onclick=sh
 window.addEventListener('hashchange',()=>{if(['#demand-seeker','#exec-summary'].includes(location.hash))selectAnalysis(location.hash.slice(1));});
 window.addEventListener('scroll',()=>{const panel=$('demandSeeker');if(panel)markAnalysis(panel.getBoundingClientRect().top<=150?'demand-seeker':'exec-summary');},{passive:true});
 syncDashboardSection();
+// Sort only displayed peer rows; metric calculations and denominators are unchanged.
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.kpi-sort');if(!button)return;
+ const table=button.closest('table'),mix=button.closest('.trim-mix-card'),host=table?.tBodies[0]||mix;if(!host)return;
+ const column=+button.dataset.column,descending=button.dataset.order!=='descending',rows=table?[...host.rows].filter(row=>row.cells.length===4):[...host.querySelectorAll('.trim-mix-row:not(.trim-mix-labels)')];
+ const value=row=>{if(mix&&column===0)return +row.dataset.band;const text=(table?row.cells[column]:row.children[column]).textContent.trim();if(column===0)return text;return /^(n\/a|—|–|-|)$/i.test(text)?null:Number(text.replace(/[^\d.+-]/g,''));};
+ rows.sort((a,b)=>{const x=value(a),y=value(b);if(x==null||!Number.isFinite(x)&&typeof x==='number')return y==null?0:1;if(y==null||!Number.isFinite(y)&&typeof y==='number')return -1;const result=typeof x==='string'?x.localeCompare(y,undefined,{numeric:true}):x-y;return descending?-result:result;});
+ for(const sort of host.closest('.hero-metric').querySelectorAll('.kpi-sort')){sort.textContent=sort.dataset.label;delete sort.dataset.order;sort.closest('th')?.setAttribute('aria-sort','none');}
+ button.dataset.order=descending?'descending':'ascending';button.textContent=button.dataset.label+(descending?' ▾':' ▴');button.closest('th')?.setAttribute('aria-sort',button.dataset.order);
+ host.append(...rows);
+});
 
 // Saved assets are embedded from the repository catalog at build time.
 const analyticsCatalog={"assets": []};
