@@ -406,6 +406,7 @@ body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:span 2; displa
 body.hma-dashboard .hero-metrics > .kpi-placeholder { grid-column:3 / span 2; min-height:100px; }
 body.hma-dashboard .hero-metrics.ratio-band { position:static; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:12px 20px; }
 body.hma-dashboard .ratio-band .metric-label { letter-spacing:0; }
+body.hma-dashboard .ratio-band .ratio-note { margin:6px 0 0; color:var(--muted); font:11px/1.4 HyundaiText,Arial,sans-serif; grid-row:5; }
 body.hma-dashboard[data-dashboard-theme="dark"] .hero-metrics > .kpi-placeholder { background:#343a42; }
 body.hma-dashboard :is(#modelDemandMount,#brandDemandMount) { margin:0 20px 12px; }
 body.hma-dashboard #demandSeeker { padding:14px; scroll-margin-top:110px; }
@@ -612699,8 +612700,15 @@ function renderCompactMetrics(prefix,rows){
   addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
  });
  if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix);
- let band=$(prefix+'Ratios');if(!band){band=document.createElement('section');band.id=prefix+'Ratios';band.className='hero-metrics ratio-band';band.setAttribute('aria-label','Monthly demand and conversion ratios');host.parentElement.insertBefore(band,host.parentElement.querySelector('.insight-strip'));}
+ let band=$(prefix+'Ratios');if(!band){band=document.createElement('section');band.id=prefix+'Ratios';band.className='hero-metrics ratio-band';band.setAttribute('aria-label','Monthly demand and conversion ratios');}
+ host.parentElement.querySelector('.insight-strip').insertAdjacentElement('afterend',band);
  band.replaceChildren(...host.querySelectorAll('.ratio-metric'));
+ for(const [suffix,text] of [
+  ['Ratio','Above 1: search share exceeds retail sales share.'],
+  ['StockRatio','Above 1: inventory share exceeds retail sales share.'],
+  ['SalesSearch','Higher: more sales per indexed search unit—not a conversion %.'],
+  ['InventorySales','Higher: more inventory per monthly sale; slower sell-through.']
+ ]){const note=document.createElement('p');note.className='ratio-note';note.textContent=text;$(prefix+suffix).closest('.hero-metric').append(note);}
  const conversion=$(prefix+'SalesSearch').closest('.hero-metric');conversion.title='Monthly SRS retail units divided by indexed Google search volume. Not a literal search-to-sale conversion percentage.';
 }
 const nativeRenderVehicleHero=renderVehicleHero;
