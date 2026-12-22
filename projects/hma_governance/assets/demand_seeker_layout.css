@@ -73,6 +73,10 @@ body.hma-dashboard[data-dashboard-theme="dark"] { --demand-geo:#9fc7ff; }
 .trim-band-detail th:first-child { text-align:left; }
 .trim-band-detail thead { color:var(--muted); }
 .trim-empty { font-size:11px; color:var(--muted); padding:6px; }
+body.hma-dashboard .hero-metric .trim-delta { font-weight:400; }
+body.hma-dashboard .hero-metric .trim-delta.positive { color:var(--green)!important; }
+body.hma-dashboard .hero-metric .trim-delta.negative { color:var(--red)!important; }
+body.hma-dashboard .hero-metric .trim-delta.neutral { color:var(--muted)!important; }
 .demand-tooltip[hidden] { display:none; }
 body.hma-dashboard .hero-metrics > .trim-mix-card { padding-bottom:8px; }
 body.hma-dashboard .trim-mix-title { margin-bottom:6px; }

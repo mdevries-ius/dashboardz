@@ -459,6 +459,10 @@ body.hma-dashboard[data-dashboard-theme="dark"] { --demand-geo:#9fc7ff; }
 .trim-band-detail th:first-child { text-align:left; }
 .trim-band-detail thead { color:var(--muted); }
 .trim-empty { font-size:11px; color:var(--muted); padding:6px; }
+body.hma-dashboard .hero-metric .trim-delta { font-weight:400; }
+body.hma-dashboard .hero-metric .trim-delta.positive { color:var(--green)!important; }
+body.hma-dashboard .hero-metric .trim-delta.negative { color:var(--red)!important; }
+body.hma-dashboard .hero-metric .trim-delta.neutral { color:var(--muted)!important; }
 .demand-tooltip[hidden] { display:none; }
 body.hma-dashboard .hero-metrics > .trim-mix-card { padding-bottom:8px; }
 body.hma-dashboard .trim-mix-title { margin-bottom:6px; }
@@ -612663,7 +612667,7 @@ function renderSupplementalMetrics(host,prefix){
  const priceSource=month==='2026-11-01'?'CloudTheory · priced in-stock inventory':'CloudTheory';
  for(const [label,source,key,type] of [['Weighted price',priceSource,'weighted_avg_price','currency'],['Price index','CloudTheory · native segment / TCG','price_inventory_weighted_index','points'],['Incentive PNVs','Cox Automotive','incentive_pnv','currency'],['Incentive index','Cox Automotive · native segment / TCG','incentive_index','points']])host.insertBefore(supplementalCard(label,source,key,type,history,month,prefix),anchor);
  const current=trimAllocation(prefix,month),shift=n=>{const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},prior=trimAllocation(prefix,shift(-1)),year=trimAllocation(prefix,shift(-12));
- const delta=(a,b)=>a==null||b==null?'n/a':((a-b)*100>=0?'+':'')+((a-b)*100).toFixed(2);
+ const delta=(a,b)=>{if(a==null||b==null)return '<b class="trim-delta neutral">n/a</b>';const value=Number(((a-b)*100).toFixed(2)),direction=value>0?'positive':value<0?'negative':'neutral';return '<b class="trim-delta '+direction+'">'+(value>0?'+':'')+value.toFixed(2)+'</b>';};
  const mix=document.createElement('article');mix.className='hero-metric trim-mix-card'+(current.every(value=>value==null)?' metric-unavailable':'');
  mix.innerHTML='<div class="trim-mix-title"><button type="button" class="trim-all-toggle" aria-expanded="false">TRIM MIX BY PRICE BAND</button><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels">'+['Price band','Alloc.','M/M · pp','Y/Y · pp'].map((label,i)=>`<span><button type="button" class="kpi-sort" data-column="${i}" data-label="${label}">${label}</button></span>`).join('')+'</div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row" data-band="${i}"><span><button type="button" class="trim-band-toggle" aria-expanded="false" aria-controls="${prefix}TrimBand${i}">${label}</button></span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span><div id="${prefix}TrimBand${i}" class="trim-band-detail" hidden>${trimBandDetail(prefix,month,i)}</div></div>`).join('');
  const ratioAnchor=host.children[10];host.insertBefore(mix,ratioAnchor);

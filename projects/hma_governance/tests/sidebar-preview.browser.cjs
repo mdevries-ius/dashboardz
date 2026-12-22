@@ -35,6 +35,8 @@ const assert=require('node:assert/strict');
   assert.match(await page.locator('#demandTrails').getAttribute('title'),/same month last year/);
   await page.locator('#comparisonSelect').selectOption('prior3ma');
   const trim=page.locator('main.page .trim-mix-card');await trim.locator('.trim-all-toggle').click();
+  const deltas=await trim.locator('.trim-delta').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent,cls:node.className,color:getComputedStyle(node).color})));
+  assert.equal(deltas.length,8);for(const delta of deltas){const value=parseFloat(delta.text);assert.ok(delta.cls.includes(value>0?'positive':value<0?'negative':'neutral'));if(value>0)assert.equal(delta.color,'rgb(102, 213, 162)');if(value<0)assert.equal(delta.color,'rgb(255, 146, 146)');}
   assert.equal(await trim.locator('.trim-band-detail:not([hidden])').count(),4);
   const band=trim.locator('.trim-mix-row[data-band="1"]');assert.ok(await band.locator('.trim-band-detail tbody tr').count()>0);
   assert.deepEqual(await band.locator('.trim-band-detail thead th').allTextContents(),['Trim','Avg. price','Inventory','% of band']);
