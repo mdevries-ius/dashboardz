@@ -1,5 +1,6 @@
 // Fixed deck axes: retail SOM x search SOS; inventory is bubble area.
 function renderDemandSeeker(){
+ if($('demandHover'))$('demandHover').hidden=true;
  const panel=$('demandSeeker'),model=models[state.model],month=months[state.current],brandView=Boolean(state.brand);
  state.demandBrand=brandView;$(brandView?'brandDemandMount':'modelDemandMount').append(panel);
  const filter=$('demandGeo'),previous=filter.value,mode=state.special?'special':'standard';
@@ -18,7 +19,7 @@ function renderDemandSeeker(){
  });
  const brandPointAt=(name,region)=>comparisonPair(new Map(brandMarketRows(name,region).map(r=>[r.month+'|'+norm(name),r])),norm(name)).b;
  let candidates=brandView?oems.map(name=>({name,b:brandPointAt(name,'NTL'),history:brandMarketRows(name,'NTL'),focus:name==='Hyundai'})):modelNational;
- if(deckWindow)candidates=snapshot.national.map(r=>({name:r.name,b:fromDeck(r),history:modelNational.find(v=>norm(v.name)===norm(r.name))?.history||[],focus:r.name===model}));
+ if(deckWindow)candidates=snapshot.national.map(r=>({name:r.name,b:fromDeck(r),savedSnapshot:true,history:modelNational.find(v=>norm(v.name)===norm(r.name))?.history||[],focus:r.name===model}));
  candidates=candidates.map(r=>({...r,id:r.id||r.name}));
  state.demandSelections??={};const selectionKey=[brandView?'brand:'+brandScope():model,month,state.comparison,mode,deckWindow?'deck':'source'].join('|');
  const visible=state.demandSelections[selectionKey]??=new Set(candidates.filter(r=>r.b?.retail_share>=.02&&r.b?.search_share>=.02).map(r=>r.id));
@@ -35,6 +36,18 @@ function renderDemandSeeker(){
  $('demandGeoTitle').textContent=(brandView?'Hyundai':model)+(filter.value==='dma'?' by DMA':' by region');$('demandPeriod').textContent=periodLabel();
  $('demandBenchmark').textContent=benchmark?'National average | SOM '+pct(benchmark.retail_share)+' · SOS '+pct(benchmark.search_share)+' · Inventory share '+pct(benchmark.inventory_share):'';
  drawDemandSeeker('demandNationalPlot',national,null,'national',model);drawDemandSeeker('demandGeoPlot',geo,benchmark,'geo',model);
+ const trailCount=document.querySelectorAll('#demandSeeker .demand-prior-mark').length;
+ const baseline={mom:'prior month',yoy:'same month last year',cytd:'prior-year CYTD',prior3ma:'prior 3-month average'}[state.comparison];
+ $('demandTrails').checked=state.demandTrails!==false;$('demandTrails').title=trailCount?'Hollow marks: '+baseline+'. Dashed lines lead to the selected period.':'No matching historical positions for this selection.';
+}
+function demandPriorPoint(point){
+ if(!point.history?.length)return null;
+ const map=new Map(point.history.map(row=>[row.month+'|trail',row])),pair=comparisonPair(map,'trail');
+ const valid=row=>Number.isFinite(row?.retail_share)&&Number.isFinite(row?.search_share);
+ if(!valid(pair.a)||!valid(pair.b))return null;
+ // Never attach another extract's history to an unreconciled saved-deck point.
+ if(point.savedSnapshot&&['retail_share','search_share'].some(key=>Math.abs(pair.b[key]-point.b[key])>1e-6))return null;
+ return pair.a;
 }
 function demandSeekerDomains(values,benchmark,kind,model){
  const saved=(DEMAND_REFERENCE.domains[model]||Object.entries(DEMAND_REFERENCE.domains).find(([name])=>norm(name)===norm(model))?.[1])?.[kind],all=[...values,benchmark].filter(Boolean),result={};
@@ -49,9 +62,9 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  svg._demandArgs=[id,rows,benchmark,kind,model];svg._demandWidth=width;
  svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.replaceChildren();
  const L=Math.max(64,spec.plot.x*width),T=20,W=width-L-24,H=height-T-48,valid=r=>Number.isFinite(r?.retail_share)&&Number.isFinite(r?.search_share);
- rows=rows.filter(row=>valid(row.b));svg.append(el('rect',{x:1,y:1,width:width-2,height:height-2,fill:'none',stroke:'var(--line)',class:'demand-frame'}));
+ rows=rows.filter(row=>valid(row.b)).map(row=>({...row,prior:state.demandTrails===false?null:demandPriorPoint(row)}));svg.append(el('rect',{x:1,y:1,width:width-2,height:height-2,fill:'none',stroke:'var(--line)',class:'demand-frame'}));
  if(!rows.length){svg.append(el('text',{x:width/2,y:height/2,'text-anchor':'middle',class:'demand-axis'},'No observations for the selected period'));return;}
- const domain=demandSeekerDomains(rows.map(r=>r.b),benchmark,kind,model),x=v=>L+(v-domain.x.min)/(domain.x.max-domain.x.min)*W,y=v=>T+H-(v-domain.y.min)/(domain.y.max-domain.y.min)*H;
+ const domain=demandSeekerDomains(rows.flatMap(r=>[r.b,r.prior].filter(Boolean)),benchmark,kind,model),x=v=>L+(v-domain.x.min)/(domain.x.max-domain.x.min)*W,y=v=>T+H-(v-domain.y.min)/(domain.y.max-domain.y.min)*H;
  for(const [axis,d] of Object.entries(domain)){
   const step=Math.max(d.step,(d.max-d.min)/10),count=Math.floor((d.max-d.min)/step+.00001);
   for(let i=0;i<=count;i++){const value=d.min+i*step;
@@ -63,22 +76,31 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  else if(valid(benchmark))svg.append(el('line',{x1:x(benchmark.retail_share),x2:x(benchmark.retail_share),y1:T,y2:T+H,class:'demand-reference-line'}),el('line',{x1:L,x2:L+W,y1:y(benchmark.search_share),y2:y(benchmark.search_share),class:'demand-reference-line'}));
  svg.append(el('text',{x:L+W/2,y:height-9,'text-anchor':'middle',class:'demand-axis'},'Share of Market'),el('text',{transform:'translate(15 '+(T+H/2)+') rotate(-90)','text-anchor':'middle',class:'demand-axis'},'Share of Search'));
  const maxStock=Math.max(.001,...rows.map(r=>Number.isFinite(r.b.inventory_share)?r.b.inventory_share:0)),maxRadius=kind==='geo'?Math.min(14,Math.min(W,H)*.05):Math.min(24,Math.min(W,H)*.25*spec.bubbleScale/100*.48),labels=[];
+ const trailLayer=el('g',{'pointer-events':'none',class:'demand-trail-layer','aria-hidden':'true'}),hoverLayer=el('g',{'pointer-events':'none',class:'demand-hover-layer','aria-hidden':'true'});svg.append(trailLayer);
+ let activeDot=null;
  for(const point of rows){const {b,name,focus}=point;
   const hasStock=Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):5,cx=x(b.retail_share),cy=y(b.search_share),color=kind==='geo'?'var(--demand-geo,#002060)':focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F';
   const description=name+' · SOM '+pct(b.retail_share)+' · SOS '+pct(b.search_share)+' · Inventory share '+pct(b.inventory_share);
   const dot=el('circle',{cx,cy,r,fill:hasStock?color:'none','fill-opacity':.4,stroke:color,'stroke-width':focus?2:1.5,class:'demand-mark',tabindex:'0','aria-label':description});
+  let trail=null;if(point.prior){const px=x(point.prior.retail_share),py=y(point.prior.search_share);trail=el('g',{class:'demand-trail'});trail.append(el('line',{x1:px,y1:py,x2:cx,y2:cy,class:'demand-trail-line'}),el('circle',{cx:px,cy:py,r:3.5,class:'demand-prior-mark'}));trailLayer.append(trail);}
   const hit=el('circle',{cx,cy,r:Math.max(10,r),fill:'transparent',class:'demand-hit','aria-hidden':'true'});
   const move=event=>{const tip=demandHover(),box=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-box.width-8,event.clientX+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-box.height-8,event.clientY+14))+'px';};
-  const enter=event=>{const tip=demandHover();renderDemandHover(tip,point);tip.hidden=false;if(event.type==='focus'){const box=dot.getBoundingClientRect();move({clientX:box.right,clientY:box.top});}else move(event);};
-  const leave=()=>demandHover().hidden=true;
+  const enter=event=>{activeDot=dot;svg.querySelectorAll('.demand-trail.is-hovered').forEach(node=>node.classList.remove('is-hovered'));trail?.classList.add('is-hovered');hoverLayer.replaceChildren();
+   const endpoints=kind==='national'?[[x(b.search_share),cy],[cx,y(b.retail_share)]]:valid(benchmark)?[[x(benchmark.retail_share),cy],[cx,y(benchmark.search_share)]]:[];
+   for(const [ex,ey] of endpoints)hoverLayer.append(el('line',{x1:cx,y1:cy,x2:ex,y2:ey,pathLength:1,class:'demand-hover-guide'}),el('circle',{cx:ex,cy:ey,r:3,class:'demand-hover-anchor'}));
+   hoverLayer.append(el('circle',{cx,cy,r:r+4,class:'demand-hover-ring'}));
+   const tip=demandHover();renderDemandHover(tip,point);tip.hidden=false;if(event.type==='focus'){const box=dot.getBoundingClientRect();move({clientX:box.right,clientY:box.top});}else move(event);};
+  const leave=()=>{if(activeDot!==dot)return;activeDot=null;hoverLayer.replaceChildren();trail?.classList.remove('is-hovered');demandHover().hidden=true;};
   for(const node of [dot,hit]){node.addEventListener('pointerenter',enter);node.addEventListener('pointermove',move);node.addEventListener('pointerleave',leave);}
   dot.addEventListener('focus',enter);dot.addEventListener('blur',leave);
   const center=el('circle',{cx,cy,r:2.5,class:'demand-center','pointer-events':'none'});
   const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'start',class:'demand-point-label','pointer-events':'none'},name);svg.append(dot,center,hit,text);labels.push({node:text,cx,cy,r,isTarget:focus});
  }
+ svg.append(hoverLayer);
  placeLabels(labels,{left:L,top:T,right:L+W,bottom:T+H});
 }
 $('demandGeo').onchange=renderDemandSeeker;
+$('demandTrails').onchange=event=>{state.demandTrails=event.target.checked;renderDemandSeeker();};
 function demandHover(){let tip=$('demandHover');if(!tip){tip=document.createElement('div');tip.id='demandHover';tip.className='demand-tooltip';tip.role='tooltip';tip.hidden=true;document.body.append(tip);}return tip;}
 function demandVolumeComparisons(history,key,month){
  const byMonth=new Map(history.map(r=>[r.month,r])),get=date=>{const value=byMonth.get(date)?.[key];return Number.isFinite(value)?value:null;},change=(a,b)=>a==null||b==null||b===0?null:(a/b-1)*100;

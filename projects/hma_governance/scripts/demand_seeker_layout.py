@@ -12,7 +12,7 @@ def apply_layout(html):
     end=html.index('</section></div>',begin)+len('</section>')
     panel='''<section id="demandSeeker" class="chart-card" aria-label="Demand Seeker analysis">
 <div class="demand-panel-head"><div><h2>Demand Seeker</h2><div id="demandPeriod" class="hint"></div></div>
-<div class="demand-local-controls"><label>Geography<select id="demandGeo" class="select"></select></label>
+<div class="demand-local-controls"><label class="demand-trails-control"><input id="demandTrails" type="checkbox" checked>Trails</label><label>Geography<select id="demandGeo" class="select"></select></label>
 <details class="comp-picker" id="demandPeerPicker" hidden><summary>Compare OEMs</summary><div class="comp-menu" id="demandModels"></div></details></div></div>
 <div class="demand-grid"><div><h3 id="demandNationalTitle"></h3><div class="demand-caption">Retail vs search share · bubble area = inventory share</div><svg id="demandNationalPlot" class="chart" role="img" aria-label="National retail and search shares, inventory bubble area"></svg></div>
 <div><h3 id="demandGeoTitle"></h3><div id="demandBenchmark" class="demand-caption"></div><svg id="demandGeoPlot" class="chart" role="img" aria-label="Geography retail and search shares, inventory bubble area"></svg></div></div></section>'''
