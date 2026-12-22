@@ -18,10 +18,16 @@ body.sidebar-preview .dashboard-insight-column .insight-sources { padding:0; }
 body.sidebar-preview .news-list { display:block; padding:0; margin:0; list-style:none; }
 body.sidebar-preview .news-item { margin:0 0 14px; }
 body.sidebar-preview .news-item a { font-size:13px!important; color:var(--ink); }
-body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:minmax(70px,1fr) 144px; grid-template-rows:auto; min-height:76px; }
-body.sidebar-preview .hero-metrics > .hero-metric { grid-template-rows:16px 28px auto auto; }
+body.sidebar-preview .hero-metrics > .hero-metric { container-type:inline-size; }
+body.sidebar-preview .hero-metrics > .hero-metric:not(.trim-mix-card) { display:flex; flex-direction:column; padding:10px 12px; gap:0; }
+body.sidebar-preview .hero-metrics .metric-label { min-height:16px; margin:0; }
+body.sidebar-preview .hero-metrics .metric-source { min-height:14px; margin:0 0 4px; line-height:14px; }
+body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:minmax(64px,1fr) 144px; grid-template-rows:auto; min-height:76px; gap:8px; }
+body.sidebar-preview .hero-metrics .hero-metric .hero-value { margin:0 0 4px; }
+body.sidebar-preview .hero-metrics .kpi-breakdown { margin:2px 0 0; width:100%; }
+body.sidebar-preview .hero-metrics .kpi-breakdown > summary { min-height:18px; line-height:18px; }
+body.sidebar-preview .ratio-band .ratio-note { margin:4px 0 0; line-height:14px; }
 body.sidebar-preview .ratio-band .metric-label { font-size:11px!important; line-height:16px; }
-body.sidebar-preview .ratio-band > .hero-metric { grid-template-rows:28px 28px auto auto; }
 @media(max-width:1250px) { body.sidebar-preview #demandSeeker .demand-grid { grid-template-columns:1fr!important; } }
-@media(max-width:1700px) { body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:1fr; grid-template-rows:auto auto; min-height:0; } }
+@container (max-width:230px) { body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:1fr; grid-template-rows:auto auto; min-height:0; gap:2px; } }
 @media(max-width:900px) { body.sidebar-preview :is(main.page,#brandDashboard) { display:block; padding:0 12px; } body.sidebar-preview :is(main.page,#brandDashboard) > :is(.controls,.hero-metrics,.dashboard-insight-column) { margin:12px 0; } .insight-resizer { display:none; } }
