@@ -612868,7 +612868,7 @@ function renderSeeker(analysis){
  const national=candidates.filter(r=>visible.has(r.id));
  const geo=brandView?regions.filter(r=>filter.value==='all'||filter.value===r.region_cd).map(r=>({name:r.region,b:brandPointAt('Hyundai',r.region_cd),history:brandMarketRows('Hyundai',r.region_cd)})):modelGeo;
  const benchmark=brandView?brandPointAt('Hyundai','NTL'):filter.value==='dma'?fromDeck(snapshot.national[0]):current;
- $s('demandNationalTitle').textContent=brandView?'National OEM comparison':'National '+(target?.segment||snapshot?.retail_segment||model);
+ $s('demandNationalTitle').textContent=brandView?'OEMs by Nation':'National '+(target?.segment||snapshot?.retail_segment||model);
  $s('demandGeoTitle').textContent=(brandView?'Hyundai':model)+(filter.value==='dma'?' by DMA':' by region');$s('demandPeriod').textContent=periodLabel();
  $s('demandBenchmark').textContent=benchmark?'National average | SOM '+pct(benchmark.retail_share)+' · '+(supply?'SOI '+pct(benchmark.inventory_share):'SOS '+pct(benchmark.search_share)+' · Inventory share '+pct(benchmark.inventory_share)):'';
  drawDemandSeeker(analysis+'NationalPlot',national,null,'national',brandView?'Hyundai':model);drawDemandSeeker(analysis+'GeoPlot',geo,benchmark,'geo',brandView?'Hyundai':model);
@@ -612950,19 +612950,25 @@ function demandVolumeComparisons(history,key,month){
  const year=+month.slice(0,4),count=+month.slice(5,7),total=y=>{const values=Array.from({length:count},(_,i)=>get(y+'-'+String(i+1).padStart(2,'0')+'-01'));return values.every(v=>v!=null)?values.reduce((a,b)=>a+b,0)/(key==='inventory_units'?count:1):null;};
  return {value,mom,yoy,cytd:change(total(year),total(year-1))};
 }
+function demandShareComparisons(history,key,month){
+ const byMonth=new Map(history.map(row=>[row.month,row])),get=date=>{const value=byMonth.get(date)?.[key];return Number.isFinite(value)?value:null;},change=(a,b)=>a==null||b==null?null:(a-b)*100;
+ const value=get(month),cytd=kpiCytdComparison(history,key,'share',month);
+ return {value,mom:change(value,get(kpiShiftMonth(month,-1))),yoy:change(value,get(kpiShiftMonth(month,-12))),cytd:cytd.text==='n/a'?null:parseFloat(cytd.text)};
+}
 function renderDemandHover(tip,point){
  const month=months[state.current],heading=document.createElement('strong'),sub=document.createElement('div'),table=document.createElement('table');
- heading.className='demand-tip-title';heading.textContent='ⓘ '+point.name;sub.className='demand-tip-sub';sub.textContent=fmtMonth(month)+' · Monthly volumes';
- table.setAttribute('aria-label',point.name+' monthly volumes and comparisons');const head=table.createTHead().insertRow(),body=table.createTBody();
- for(const title of ['Metric','Volume','Y/Y','M/M','CYTD']){const cell=document.createElement('th');cell.scope='col';cell.textContent=title;head.append(cell);}
- for(const [name,key] of [['Retail sales','retail_units'],['Search (index)','search_volume'],['Avg. inventory','inventory_units']]){
-  const values=key==='inventory_units'&&point.inventoryUnavailable?{value:null,yoy:null,mom:null,cytd:null}:demandVolumeComparisons(point.history||[],key,month),row=body.insertRow(),label=document.createElement('th');label.scope='row';label.textContent=name;row.append(label);
-  row.insertCell().textContent=values.value==null?'n/a':values.value.toLocaleString('en-US',{maximumFractionDigits:key==='search_volume'?1:0});
-  for(const value of [values.yoy,values.mom,values.cytd]){const cell=row.insertCell();cell.textContent=value==null?'n/a':(value>0?'+':'')+value.toFixed(1)+'%';cell.className=value>0?'positive':value<0?'negative':'';}
+ const monthly=point.history?.some(row=>row.month===month);
+ heading.className='demand-tip-title';heading.textContent='ⓘ '+point.name;sub.className='demand-tip-sub';sub.textContent=monthly?fmtMonth(month)+' · Monthly shares':periodLabel()+' · Snapshot shares';
+ table.setAttribute('aria-label',point.name+' shares and percentage-point comparisons');const head=table.createTHead().insertRow(),body=table.createTBody();
+ for(const title of ['Metric','Share','Y/Y','M/M','CYTD']){const cell=document.createElement('th');cell.scope='col';cell.textContent=title;head.append(cell);}
+ for(const [name,key] of [['Retail share','retail_share'],['Search share','search_share'],['Inventory share','inventory_share']]){
+  const unavailable=key==='inventory_share'&&point.inventoryUnavailable,values=unavailable?{value:null,yoy:null,mom:null,cytd:null}:demandShareComparisons(point.history||[],key,month),row=body.insertRow(),label=document.createElement('th');label.scope='row';label.textContent=name;row.append(label);
+  row.insertCell().textContent=pct(!monthly&&!unavailable?point.b[key]:values.value);
+  for(const value of [values.yoy,values.mom,values.cytd]){const cell=row.insertCell();cell.textContent=value==null?'n/a':(value>0?'+':'')+value.toFixed(1)+' pp';cell.className=value>0?'positive':value<0?'negative':'';}
  }
  const shares=document.createElement('div');shares.className='demand-tip-sub';shares.textContent='Plotted shares · SOM '+pct(point.b.retail_share)+' · SOS '+pct(point.b.search_share)+' · Inventory '+(point.inventoryUnavailable?'n/a':pct(point.b.inventory_share));
- const note=document.createElement('div');note.className='demand-tip-note';note.textContent='CYTD vs prior-year CYTD · inventory uses period average.';
- tip.replaceChildren(heading,sub,table,shares,note);
+ const note=document.createElement('div');note.className='demand-tip-note';note.textContent='Changes in percentage points · CYTD vs prior-year CYTD.';
+ tip.replaceChildren(heading,sub,table);if(state.comparison==='cytd'&&monthly)tip.append(shares);tip.append(note);
  if(point.inventoryUnavailable){const coverage=document.createElement('div');coverage.className='demand-tip-note';coverage.textContent='Tesla inventory share is unavailable: the source snapshot has only one unit, not usable brand-level inventory coverage.';tip.append(coverage);}
 }
 const demandResize=new ResizeObserver(entries=>{for(const {target} of entries){if(target._demandArgs&&target.getBoundingClientRect().width>0&&Math.abs(target.getBoundingClientRect().width-target._demandWidth)>1)drawDemandSeeker(...target._demandArgs);}});
