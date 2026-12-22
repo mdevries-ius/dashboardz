@@ -21,7 +21,7 @@ function cloudTheoryPrice(key,month){
  if(!total)return null;
  const price=rows.reduce((sum,r)=>sum+r.average_inventory*r.weighted_advertised_price,0)/total;
  const benchmark=rows.reduce((sum,r)=>sum+r.average_inventory*r.segment_weighted_price,0)/total;
- return {month,weighted_avg_price:price,market_weighted_avg_price:benchmark,price_inventory_weighted_index:benchmark>0?price/benchmark*100:null};
+ return {month,average_inventory:total,weighted_avg_price:price,market_weighted_avg_price:benchmark,price_inventory_weighted_index:benchmark>0?price/benchmark*100:null};
 }
 function trimAllocation(prefix,month){
  const key=supplementalScope(prefix),rows=supplementalMetrics.trims.filter(r=>r.date_month===month&&(key==='brand'||r.model===key)&&Number.isFinite(r.weighted_advertised_price)&&Number.isFinite(r.average_inventory)&&r.average_inventory>0);
@@ -41,7 +41,7 @@ function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero
  if(prefix==='brandHero'){
   peerRows=models.map(name=>{
    const vehicleHistory=supplementalHistory(prefix,norm(name));
-   return [name,...breakdownDates.map(date=>vehicleHistory.find(row=>row.month===date))];
+   return [name,...breakdownDates.map(date=>vehicleHistory.find(row=>row.month===date)),vehicleHistory];
   });
  }else{
   const isPrice=key==='weighted_avg_price'||key==='price_inventory_weighted_index';
@@ -49,13 +49,13 @@ function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero
   const targetKey='hyundai_'+supplementalScope(prefix);
   const relevant=source.filter(row=>breakdownDates.includes(row.month));
   const segment=breakdownDates.map(date=>source.find(row=>row.month===date&&row.rankKey===targetKey)?.segment).find(Boolean);
-  const peers=relevant.filter(row=>segment&&row.segment===segment&&row.rankKey!==targetKey);
+  const peers=source.filter(row=>segment&&row.segment===segment&&row.rankKey!==targetKey);
   const index=new Map(peers.map(row=>[row.rankKey+'|'+row.month,row]));
-  peerRows=[...new Set(peers.map(row=>row.rankKey))].sort().map(id=>[label(id),...breakdownDates.map(date=>index.get(id+'|'+date))]);
+  peerRows=[...new Set(peers.map(row=>row.rankKey))].sort().map(id=>[label(id),...breakdownDates.map(date=>index.get(id+'|'+date)),peers.filter(row=>row.rankKey===id)]);
  }
- addKpiBreakdown(article,metricLabel,peerRows.map(([name,row,prior,year])=>{
+ addKpiBreakdown(article,metricLabel,peerRows.map(([name,row,prior,year,history])=>{
   const currentValue=compactMetricValue(row,key);
-  return [name,fmt(currentValue),change(prior,currentValue),change(year,currentValue)];
+  return [name,fmt(currentValue),change(prior,currentValue),change(year,currentValue),kpiCytdComparison(history,key,type,month)];
  }));
  return article;
 }

@@ -12,6 +12,12 @@ const ctx=vm.createContext({models,state:{model:0,current:0},months:['2026-11-01
 vm.runInContext(readFileSync(new URL('assets/compact_metrics.js',root),'utf8').split('const nativeRenderVehicleHero')[0],ctx);
 vm.runInContext(readFileSync(new URL('assets/supplemental_metrics.js',root),'utf8').replace('__HYUNDAI_SUPPLEMENTAL_METRICS__',JSON.stringify(payload)),ctx);
 ctx.addKpiBreakdown=()=>{};
+test('CYTD breakdown shares use summed denominators and report percentage-point change',()=>{
+ ctx.cytdRows=[{month:'2025-01-01',retail_units:1,segment_retail_units:10},{month:'2025-02-01',retail_units:2,segment_retail_units:10},{month:'2026-01-01',retail_units:3,segment_retail_units:10},{month:'2026-02-01',retail_units:3,segment_retail_units:10}];
+ assert.equal(vm.runInContext("kpiCytdComparison(cytdRows,'retail_share','share','2026-02-01').text",ctx),'+15.0 pp');
+ assert.equal(vm.runInContext("kpiCytdComparison(cytdRows,'retail_units','volume','2026-02-01').text",ctx),'+100.0%');
+ assert.equal(vm.runInContext("kpiCytdComparison(cytdRows,'retail_units','volume','2026-03-01').text",ctx),'n/a');
+});
 test('monthly diagnostic ratios use observed raw volumes, not share ratios',()=>{
  const row={retail_units:100,search_volume:25,inventory_units:350};ctx.ratioRow=row;
  assert.equal(vm.runInContext("compactMetricValue(ratioRow,'salesSearch')",ctx),4);

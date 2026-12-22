@@ -463,6 +463,8 @@ if regional_inventory.exists():
 # Owner-approved right-column layout is shared by local and public builds.
 OUTPUT=OUTPUT.replace('</style>',(ROOT/'assets/sidebar_preview.css').read_text()+'\n</style>',1)
 OUTPUT=OUTPUT.replace('</body>','<script>'+(ROOT/'assets/sidebar_preview.js').read_text()+'</script></body>',1)
+import re
+OUTPUT=re.sub(r'<style>(.*?)</style>',lambda match:'<style>'+match[1].replace('#demandSeeker',':is(#demandSeeker,#supplySeeker)')+'\n#supplySeeker { margin-top:12px; }</style>',OUTPUT,flags=re.S)
 DASHBOARD_OUTPUT = ROOT / "output" / ("quadchart.public-input.html" if "--public" in sys.argv else "quadchart.html")
 DASHBOARD_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 DASHBOARD_OUTPUT.write_text(OUTPUT, encoding="utf-8")

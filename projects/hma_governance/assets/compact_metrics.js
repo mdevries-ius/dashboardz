@@ -50,24 +50,33 @@ function addKpiBreakdown(card,label,entries){
  button.setAttribute('aria-label',metric.textContent+' · show '+label+' breakdown');
  button.setAttribute('aria-expanded','false');metric.replaceChildren(button);
  summary.textContent='Breakdown';
- button.onclick=()=>{details.open=!details.open;button.setAttribute('aria-expanded',String(details.open));};
+ button.onclick=()=>setKpiRowOpen(card,!details.open);
+ summary.onclick=event=>{event.preventDefault();setKpiRowOpen(card,!details.open);};
  details.ontoggle=()=>button.setAttribute('aria-expanded',String(details.open));
  const heading=table.createTHead().insertRow(),body=table.createTBody();
  table.setAttribute('aria-label',label+' by vehicle');
- for(const [index,title] of ['Vehicle','Value','M/M','Y/Y'].entries()){
+ for(const [index,title] of ['Vehicle','Value','M/M','Y/Y','CYTD'].entries()){
   const cell=document.createElement('th');cell.scope='col';cell.setAttribute('aria-sort','none');
   const sort=document.createElement('button');sort.type='button';sort.className='kpi-sort';sort.dataset.column=index;sort.dataset.label=title;sort.textContent=title;cell.append(sort);heading.append(cell);
  }
- if(!entries.length){const cell=body.insertRow().insertCell();cell.colSpan=4;cell.textContent='No comparable vehicle data';}
- for(const [name,value,mom,yoy] of entries){
+ if(!entries.length){const cell=body.insertRow().insertCell();cell.colSpan=5;cell.textContent='No comparable vehicle data';}
+ for(const [name,value,mom,yoy,cytd] of entries){
   const item=body.insertRow(),term=document.createElement('th');
   term.scope='row';term.textContent=name;item.append(term);
   item.insertCell().textContent=value;
-  for(const change of [mom,yoy]){
+  for(const change of [mom,yoy,cytd||{text:'n/a',direction:''}]){
    const cell=item.insertCell();cell.textContent=change.text;cell.className=change.direction;
   }
  }
  details.append(summary,table);card.append(details);
+}
+function setKpiRowOpen(card,open){
+ const host=card.closest('.hero-metrics'),top=card.getBoundingClientRect().top;
+ for(const peer of host.children){if(Math.abs(peer.getBoundingClientRect().top-top)>1)continue;
+  const details=peer.querySelector('.kpi-breakdown');if(details){details.open=open;peer.querySelector('.kpi-value-toggle')?.setAttribute('aria-expanded',String(open));}
+  for(const button of peer.querySelectorAll('.trim-band-toggle')){button.setAttribute('aria-expanded',String(open));$(button.getAttribute('aria-controls')).hidden=!open;}
+  peer.querySelector('.trim-all-toggle')?.setAttribute('aria-expanded',String(open));
+ }
 }
 function kpiShiftMonth(month,offset){
  const date=new Date(month+'T00:00:00Z');
@@ -78,11 +87,26 @@ function kpiBreakdownRows(prefix,month){
  const dates=[month,kpiShiftMonth(month,-1),kpiShiftMonth(month,-12)];
  if(prefix==='brandHero')return models.map(name=>{
   const target=norm(name);
-  return [name,...dates.map(date=>families.find(row=>row.target_model===name&&row.segment_mode===mode&&row.month===date&&row.family_key.split('__')[0]===target))];
+  const history=families.filter(row=>row.target_model===name&&row.segment_mode===mode&&row.family_key.split('__')[0]===target);return [name,...dates.map(date=>history.find(row=>row.month===date)),history];
  });
  const index=rowMap();
  return contextRows(month).filter(row=>row.family_key.split('__')[0]!==norm(models[state.model]))
-  .map(row=>[label(row.family),...dates.map(date=>index.get(date+'|'+row.family_key))]);
+  .map(row=>[label(row.family),...dates.map(date=>index.get(date+'|'+row.family_key)),[...index.values()].filter(v=>v.family_key===row.family_key)]);
+}
+function kpiCytdComparison(history,key,type,month){
+ const count=+month.slice(5,7),year=+month.slice(0,4),empty={text:'n/a',direction:''};
+ const value=y=>{const rows=Array.from({length:count},(_,i)=>history.find(r=>(r.month||r.date_month)===y+'-'+String(i+1).padStart(2,'0')+'-01'));if(rows.some(r=>!r))return null;
+  const sum=k=>rows.every(r=>Number.isFinite(r[k]))?rows.reduce((n,r)=>n+r[k],0):null,ratio=(a,b)=>{const n=sum(a),d=sum(b);return n!=null&&d>0?n/d:null;};
+  const shares={retail_share:['retail_units','segment_retail_units'],search_share:['search_volume','segment_search_volume'],inventory_share:['inventory_units','segment_inventory_units']};
+  if(shares[key])return ratio(...shares[key]);
+  if(key==='salesSearch')return ratio('retail_units','search_volume');
+  if(key==='inventorySales')return ratio('inventory_units','retail_units');
+  if(['searchRatio','stockRatio'].includes(key)){const a=ratio(...shares[key==='searchRatio'?'search_share':'inventory_share']),b=ratio(...shares.retail_share);return a!=null&&b>0?a/b:null;}
+  if(type==='currency'||type==='points'){const weight=key.startsWith('incentive')?'retail_units':'average_inventory';if(rows.some(r=>!Number.isFinite(r[key])||!(r[weight]>0)))return null;return rows.reduce((n,r)=>n+r[key]*r[weight],0)/sum(weight);}
+  const n=sum(key);return n==null?null:key==='inventory_units'?n/count:n;
+ };const current=value(year),prior=value(year-1);if(current==null||prior==null)return empty;
+ if(type==='points'){const d=current-prior;return {text:(d>0?'+':'')+d.toFixed(1)+' pts',direction:d>0?'positive':d<0?'negative':''};}
+ return compactMetricChange(current,prior,type);
 }
 
 function renderCompactMetrics(prefix,rows){
@@ -97,9 +121,9 @@ function renderCompactMetrics(prefix,rows){
  }).join('');
  const breakdown=kpiBreakdownRows(prefix,month);
  compactMetricDefinitions(prefix).forEach(([label,source,key,type,id])=>{
-  const entries=breakdown.map(([name,row,prior,year])=>{
+  const entries=breakdown.map(([name,row,prior,year,history])=>{
    const value=compactMetricValue(row,key);
-   return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type)];
+   return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type),kpiCytdComparison(history,key,type,month)];
   });
   addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
  });

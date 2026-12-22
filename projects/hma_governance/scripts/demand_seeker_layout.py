@@ -16,7 +16,8 @@ def apply_layout(html):
 <details class="comp-picker" id="demandPeerPicker" hidden><summary>Compare OEMs</summary><div class="comp-menu" id="demandModels"></div></details></div></div>
 <div class="demand-grid"><div><h3 id="demandNationalTitle"></h3><div class="demand-caption">Retail vs search share · bubble area = inventory share</div><svg id="demandNationalPlot" class="chart" role="img" aria-label="National retail and search shares, inventory bubble area"></svg></div>
 <div><h3 id="demandGeoTitle"></h3><div id="demandBenchmark" class="demand-caption"></div><svg id="demandGeoPlot" class="chart" role="img" aria-label="Geography retail and search shares, inventory bubble area"></svg></div></div></section>'''
-    html=html[:begin]+panel+html[end:]
+    supply=panel.replace('id="demand','id="supply').replace('Demand Seeker','Supply Seeker').replace('retail and search shares','retail and inventory shares').replace('Retail vs search share','Retail vs inventory share')
+    html=html[:begin]+panel+supply+html[end:]
     renderer="""function render(){
  if(state.brand){renderBrandDashboard();syncDashboardSection();return;}
  const model=models[state.model],rows=chartRows(),base=contextRows(),v=rows.find(r=>r.isTarget)||base.find(r=>r.family_key.split('__')[0]===norm(model)),segment=v?.segment||'';
