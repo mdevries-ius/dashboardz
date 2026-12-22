@@ -20,7 +20,7 @@ body.sidebar-preview .news-item { margin:0 0 14px; }
 body.sidebar-preview .news-item a { font-size:13px!important; color:var(--ink); }
 body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:minmax(70px,1fr) 144px; grid-template-rows:auto; min-height:76px; }
 body.sidebar-preview .hero-metrics > .hero-metric { grid-template-rows:16px 28px auto auto; }
-body.sidebar-preview .ratio-band .metric-label { font-size:10px!important; line-height:13px; }
+body.sidebar-preview .ratio-band .metric-label { font-size:11px!important; line-height:16px; }
 body.sidebar-preview .ratio-band > .hero-metric { grid-template-rows:28px 28px auto auto; }
 @media(max-width:1250px) { body.sidebar-preview #demandSeeker .demand-grid { grid-template-columns:1fr!important; } }
 @media(max-width:1700px) { body.sidebar-preview .hero-metrics > .hero-metric .metric-body { grid-template-columns:1fr; grid-template-rows:auto auto; min-height:0; } }

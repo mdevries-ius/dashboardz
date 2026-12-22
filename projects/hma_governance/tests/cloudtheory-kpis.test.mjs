@@ -41,6 +41,16 @@ test('all eight model indices and CloudTheory trim/price-band allocations have o
  }
  assert.equal(vm.runInContext("novemberPrice('missing_model')",ctx),null);
 });
+test('expanded trim rows reconcile to each price band and use inventory-weighted advertised prices',()=>{
+ for(let index=0;index<models.length;index++){
+  ctx.state.model=index;
+  for(let band=0;band<4;band++){
+   const rows=vm.runInContext(`trimBandRows('hero','2026-11-01',${band})`,ctx);
+   if(rows.length)assert.ok(Math.abs(rows.reduce((s,r)=>s+r.share,0)-1)<1e-10);
+   for(const row of rows){assert.ok(row.inventory>0);assert.equal(row.price,row.value/row.inventory);}
+  }
+ }
+});
 test('rendered Brand cards show the CloudTheory index and trim mix as available',()=>{
  const host={children:Array.from({length:8},node),insertBefore(child,anchor){this.children.splice(this.children.indexOf(anchor),0,child);},append(child){this.children.push(child);}};
  ctx.host=host;vm.runInContext("renderSupplementalMetrics(host,'brandHero')",ctx);

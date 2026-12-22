@@ -34,3 +34,10 @@ test('ratio cards are single-width and the empty reserved area is removed',()=>{
 test('generated scripts parse after removal of the legacy chart DOM',()=>{
  let count=0;for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)){new vm.Script(match[1]);count++;}assert.ok(count>0);
 });
+test('hover volume comparisons use same-month YoY and complete CYTD windows',()=>{
+ const ctx=vm.createContext({kpiShiftMonth:(m,n)=>{const d=new Date(m+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);}});
+ vm.runInContext(source.split('function demandVolumeComparisons')[1].split('function renderDemandHover')[0].replace(/^\(history/, 'function demandVolumeComparisons(history'),ctx);
+ ctx.rows=[{month:'2025-01-01',retail_units:50,inventory_units:100},{month:'2025-02-01',retail_units:100,inventory_units:200},{month:'2026-01-01',retail_units:100,inventory_units:200},{month:'2026-02-01',retail_units:200,inventory_units:400}];
+ const value=vm.runInContext("demandVolumeComparisons(rows,'retail_units','2026-02-01')",ctx);assert.equal(value.value,200);assert.equal(value.mom,100);assert.equal(value.yoy,100);assert.equal(value.cytd,100);
+ ctx.rows.pop();assert.equal(vm.runInContext("demandVolumeComparisons(rows,'retail_units','2026-02-01').cytd",ctx),null);
+});

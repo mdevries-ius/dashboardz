@@ -59,6 +59,20 @@ function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero
  }));
  return article;
 }
+function trimBandRows(prefix,month,band){
+ const key=supplementalScope(prefix),[,lo,hi]=hyundaiPriceBands[band],groups=new Map();
+ for(const row of supplementalMetrics.trims){
+  if(row.date_month!==month||(key!=='brand'&&row.model!==key)||!(row.average_inventory>0)||!Number.isFinite(row.weighted_advertised_price)||row.weighted_advertised_price<lo||row.weighted_advertised_price>=hi)continue;
+  const id=row.model+'|'+row.trim,group=groups.get(id)||{model:row.model,trim:row.trim,inventory:0,value:0};group.inventory+=row.average_inventory;group.value+=row.average_inventory*row.weighted_advertised_price;groups.set(id,group);
+ }
+ const total=[...groups.values()].reduce((sum,r)=>sum+r.inventory,0);
+ return [...groups.values()].map(r=>({...r,price:r.value/r.inventory,share:r.inventory/total})).sort((a,b)=>a.price-b.price||a.trim.localeCompare(b.trim));
+}
+function trimBandDetail(prefix,month,band){
+ const rows=trimBandRows(prefix,month,band),escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+ if(!rows.length)return '<div class="trim-empty">No priced inventory observations in this band.</div>';
+ return '<table aria-label="Trims within '+escape(hyundaiPriceBands[band][0])+'"><thead><tr><th>Trim</th><th>Avg. price</th><th>Inventory</th><th>% of band</th></tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+escape((prefix==='brandHero'?r.model.replaceAll('_',' ')+' · ':'')+r.trim)+'</th><td>$'+Math.round(r.price).toLocaleString('en-US')+'</td><td>'+Math.round(r.inventory).toLocaleString('en-US')+'</td><td>'+(r.share*100).toFixed(1)+'%</td></tr>').join('')+'</tbody></table>';
+}
 function renderSupplementalMetrics(host,prefix){
  const month=months[state.current],history=supplementalHistory(prefix),anchor=host.children[4];
  const priceSource=month==='2026-11-01'?'CloudTheory · priced in-stock inventory':'CloudTheory';
@@ -66,7 +80,7 @@ function renderSupplementalMetrics(host,prefix){
  const current=trimAllocation(prefix,month),shift=n=>{const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},prior=trimAllocation(prefix,shift(-1)),year=trimAllocation(prefix,shift(-12));
  const delta=(a,b)=>a==null||b==null?'n/a':((a-b)*100>=0?'+':'')+((a-b)*100).toFixed(2);
  const mix=document.createElement('article');mix.className='hero-metric trim-mix-card'+(current.every(value=>value==null)?' metric-unavailable':'');
- mix.innerHTML='<div class="trim-mix-title"><span>TRIM MIX BY PRICE BAND</span><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels">'+['Price band','Alloc.','M/M · pp','Y/Y · pp'].map((label,i)=>`<span><button type="button" class="kpi-sort" data-column="${i}" data-label="${label}">${label}</button></span>`).join('')+'</div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row" data-band="${i}"><span>${label}</span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span></div>`).join('');
+ mix.innerHTML='<div class="trim-mix-title"><button type="button" class="trim-all-toggle" aria-expanded="false">TRIM MIX BY PRICE BAND</button><span>'+compactMetricSource('CloudTheory',current.some(value=>value!=null)?month:null)+'</span></div><div class="trim-mix-row trim-mix-labels">'+['Price band','Alloc.','M/M · pp','Y/Y · pp'].map((label,i)=>`<span><button type="button" class="kpi-sort" data-column="${i}" data-label="${label}">${label}</button></span>`).join('')+'</div>'+hyundaiPriceBands.map(([label],i)=>`<div class="trim-mix-row" data-band="${i}"><span><button type="button" class="trim-band-toggle" aria-expanded="false" aria-controls="${prefix}TrimBand${i}">${label}</button></span><span class="trim-mix-bar">${current[i]==null?'n/a':`<i style="width:${current[i]*100}%"></i><b>${(current[i]*100).toFixed(1)}%</b>`}</span><span>${delta(current[i],prior[i])}</span><span>${delta(current[i],year[i])}</span><div id="${prefix}TrimBand${i}" class="trim-band-detail" hidden>${trimBandDetail(prefix,month,i)}</div></div>`).join('');
  const ratioAnchor=host.children[10];host.insertBefore(mix,ratioAnchor);
  for(const card of Array.from(host.children).slice(-4))card.classList.add('ratio-metric');
 }

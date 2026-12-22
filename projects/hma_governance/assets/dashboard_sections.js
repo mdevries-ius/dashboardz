@@ -20,6 +20,13 @@ document.querySelectorAll('[data-brand-home]').forEach(button=>button.onclick=sh
 window.addEventListener('hashchange',()=>{if(['#demand-seeker','#exec-summary'].includes(location.hash))selectAnalysis(location.hash.slice(1));});
 window.addEventListener('scroll',()=>{const panel=$('demandSeeker');if(panel)markAnalysis(panel.getBoundingClientRect().top<=150?'demand-seeker':'exec-summary');},{passive:true});
 syncDashboardSection();
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.trim-band-toggle,.trim-all-toggle');if(!button)return;
+ const card=button.closest('.trim-mix-card'),isAll=button.classList.contains('trim-all-toggle'),open=button.getAttribute('aria-expanded')!=='true';
+ const buttons=isAll?[...card.querySelectorAll('.trim-band-toggle')]:[button];
+ for(const control of buttons){control.setAttribute('aria-expanded',String(open));$(control.getAttribute('aria-controls')).hidden=!open;}
+ card.querySelector('.trim-all-toggle').setAttribute('aria-expanded',String([...card.querySelectorAll('.trim-band-toggle')].every(control=>control.getAttribute('aria-expanded')==='true')));
+});
 // Sort only displayed peer rows; metric calculations and denominators are unchanged.
 document.addEventListener('click',event=>{
  const button=event.target.closest('.kpi-sort');if(!button)return;
