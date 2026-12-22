@@ -88,7 +88,7 @@ function addKpiBreakdown(card,label,entries){
  details.ontoggle=()=>button.setAttribute('aria-expanded',String(details.open));
  const heading=table.createTHead().insertRow(),body=table.createTBody();
  table.setAttribute('aria-label',label+' by vehicle');
- for(const [index,title] of ['Vehicle','Value','M/M','Y/Y','CYTD'].entries()){
+ for(const [index,title] of (isMtd()?['Vehicle','Value']:['Vehicle','Value','M/M','Y/Y','CYTD']).entries()){
   const cell=document.createElement('th');cell.scope='col';cell.setAttribute('aria-sort','none');
   const sort=document.createElement('button');sort.type='button';sort.className='kpi-sort';sort.dataset.column=index;sort.dataset.label=title;sort.textContent=title;cell.append(sort);heading.append(cell);
  }
@@ -98,6 +98,7 @@ function addKpiBreakdown(card,label,entries){
   if(belowCutoff)item.dataset.belowCutoff='true';
   term.scope='row';term.textContent=name;item.append(term);
   item.insertCell().textContent=value;
+  if(isMtd())continue;
   for(const change of [mom,yoy,cytd||{text:'n/a',direction:''}]){
    const cell=item.insertCell();cell.textContent=change.text;cell.className=change.direction;
   }
@@ -171,7 +172,7 @@ function renderCompactMetrics(prefix,rows){
  host.innerHTML=compactMetricDefinitions(prefix).map(([label,source,key,type,id])=>{
   const value=compactMetricValue(current,key),p=compactMetricChange(value,compactMetricValue(pm,key),type),y=compactMetricChange(value,compactMetricValue(py,key),type);
   const formatted=value==null?'n/a':type==='share'?(value*100).toFixed(1)+'%':type==='ratio'?value.toFixed(2)+'×':value.toLocaleString('en-US',{maximumFractionDigits:0});
-  return `<article class="hero-metric${value==null?' metric-unavailable':''}" data-has-data="${value!=null}"><span class="metric-label">${label}</span><span class="metric-source">${compactMetricSource(source,compactMetricThrough(rows,key,month))}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(rows,key,month)}</div></article>`;
+  return `<article class="hero-metric${value==null?' metric-unavailable':''}" data-has-data="${value!=null}"><span class="metric-label">${isMtd()&&key==='salesSearch'?'MTD conversion · Sales / Search':label}</span><span class="metric-source">${isMtd()?mtdSource(source,value!=null):compactMetricSource(source,compactMetricThrough(rows,key,month))}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong>${isMtd()?'':`<div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div>`}</div>${isMtd()?'':compactMetricSparkline(rows,key,month)}</div></article>`;
  }).join('');
  const breakdown=kpiBreakdownRows(prefix,month),filter=kpiPeerFilter(prefix,breakdown);
  compactMetricDefinitions(prefix).forEach(([label,source,key,type,id])=>{
@@ -179,6 +180,7 @@ function renderCompactMetrics(prefix,rows){
    const value=compactMetricValue(row,key);
    return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type),kpiCytdComparison(history,key,type,month),filter.hiddenFamilies.has(row?.family_key)];
   });
+  if(isMtd()&&($(id).closest('.metric-unavailable')||!entries.some(e=>e[1]!=='n/a')))return;
   addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
  });
  if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix,filter.hiddenModels);
@@ -189,9 +191,9 @@ function renderCompactMetrics(prefix,rows){
   ['Ratio','Above 1: search share exceeds retail sales share.'],
   ['StockRatio','Above 1: inventory share exceeds retail sales share.'],
   ['SalesSearch','Higher: more sales per indexed search unit—not a conversion %.'],
-  ['InventorySales','Higher: more inventory per monthly sale; slower sell-through.']
+  ['InventorySales',isMtd()?'Inventory per sale to date, not a full month.':'Higher: more inventory per monthly sale; slower sell-through.']
  ]){const note=document.createElement('p');note.className='ratio-note';note.textContent=text;$(prefix+suffix).closest('.hero-metric').append(note);}
- const conversion=$(prefix+'SalesSearch').closest('.hero-metric');conversion.title='Monthly SRS retail units divided by indexed Google search volume. Not a literal search-to-sale conversion percentage.';
+ const conversion=$(prefix+'SalesSearch').closest('.hero-metric');conversion.title=isMtd()?'MTD retail units per indexed search unit over the same dates.':'Monthly SRS retail units divided by indexed Google search volume. Not a literal search-to-sale conversion percentage.';
 }
 const nativeRenderVehicleHero=renderVehicleHero;
 renderVehicleHero=function(model,segment,v){

@@ -51,6 +51,12 @@ function renderSeeker(analysis){
  const baseline={mom:'prior month',yoy:'same month last year',cytd:'prior-year CYTD',prior3ma:'prior 3-month average'}[state.comparison];
  $s('demandTrails').checked=state[analysis+'Trails']!==false;$s('demandTrails').title=trailCount?'Hollow marks: '+baseline+'. Dashed lines lead to the selected period.':'No matching historical positions for this selection.';
  $s('demandMatchAxes').checked=Boolean(state[analysis+'MatchAxes']);
+ const partial=isMtd();
+ for(const control of [filter,$s('demandTrails'),$s('demandMatchAxes')])control.disabled=partial;
+ if(partial){
+  overlay.disabled=true;$s('demandTrails').checked=false;$s('demandMatchAxes').checked=false;
+  $s('demandBenchmark').textContent='Regional retail is not available in MarketView.';
+ }
 }
 function seekerPosition(point,kind,yKey,benchmark,peers,matchAxes=false){
  const supply=yKey==='inventory_share',valid=row=>Number.isFinite(row?.retail_share)&&Number.isFinite(row?.[yKey]);
@@ -147,7 +153,7 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.replaceChildren();
  const L=Math.max(64,spec.plot.x*width),T=20,W=width-L-24,H=height-T-48,valid=r=>Number.isFinite(r?.retail_share)&&Number.isFinite(r?.[yKey]);
  rows=rows.filter(row=>valid(row.b)&&!(supply&&row.inventoryUnavailable)).map(row=>({...row,prior:state[analysis+'Trails']===false?null:demandPriorPoint(row,yKey)}));svg.append(el('rect',{x:1,y:1,width:width-2,height:height-2,fill:'none',stroke:'var(--line)',class:'demand-frame'}));
- if(!rows.length){svg.append(el('text',{x:width/2,y:height/2,'text-anchor':'middle',class:'demand-axis'},'No observations for the selected period'));return;}
+ if(!rows.length){svg.append(el('text',{x:width/2,y:height/2,'text-anchor':'middle',class:'demand-axis'},kind==='geo'&&isMtd()?'Select a completed month for regions':'No observations for the selected period'));return;}
  const domain=demandSeekerDomains(rows.flatMap(r=>[r.b,r.prior].filter(Boolean)),benchmark,kind,model,yKey),x=v=>L+(v-domain.x.min)/(domain.x.max-domain.x.min)*W,y=v=>T+H-(v-domain.y.min)/(domain.y.max-domain.y.min)*H;
  if(kind==='geo'&&state[analysis+'MatchAxes']){const min=Math.min(domain.x.min,domain.y.min),max=Math.max(domain.x.max,domain.y.max),step=Math.max(domain.x.step,domain.y.step);domain.x={min,max,step};domain.y={min,max,step};}
  for(const [axis,d] of Object.entries(domain)){
@@ -207,22 +213,23 @@ function demandVolumeComparisons(history,key,month){
 }
 function demandShareComparisons(history,key,month){
  const byMonth=new Map(history.map(row=>[row.month,row])),get=date=>{const value=byMonth.get(date)?.[key];return Number.isFinite(value)?value:null;},change=(a,b)=>a==null||b==null?null:(a-b)*100;
+ if(typeof isMtd==='function'&&isMtd(month))return {value:get(month),mom:null,yoy:null,cytd:null};
  const value=get(month),cytd=kpiCytdComparison(history,key,'share',month);
  return {value,mom:change(value,get(kpiShiftMonth(month,-1))),yoy:change(value,get(kpiShiftMonth(month,-12))),cytd:cytd.text==='n/a'?null:parseFloat(cytd.text)};
 }
 function renderDemandHover(tip,point){
  const month=months[state.current],heading=document.createElement('strong'),sub=document.createElement('div'),table=document.createElement('table');
  const monthly=point.history?.some(row=>row.month===month);
- heading.className='demand-tip-title';heading.textContent='ⓘ '+point.name;sub.className='demand-tip-sub';sub.textContent=monthly?fmtMonth(month)+' · Monthly shares':periodLabel()+' · Snapshot shares';
+ heading.className='demand-tip-title';heading.textContent='ⓘ '+point.name;sub.className='demand-tip-sub';sub.textContent=isMtd()?mtdPeriod():monthly?fmtMonth(month)+' · Monthly shares':periodLabel()+' · Snapshot shares';
  table.setAttribute('aria-label',point.name+' shares and percentage-point comparisons');const head=table.createTHead().insertRow(),body=table.createTBody();
- for(const title of ['Metric','Share','Y/Y','M/M','CYTD']){const cell=document.createElement('th');cell.scope='col';cell.textContent=title;head.append(cell);}
+ for(const title of isMtd()?['Metric','Share']:['Metric','Share','Y/Y','M/M','CYTD']){const cell=document.createElement('th');cell.scope='col';cell.textContent=title;head.append(cell);}
  for(const [name,key] of [['Retail share','retail_share'],['Search share','search_share'],['Inventory share','inventory_share']]){
   const unavailable=key==='inventory_share'&&point.inventoryUnavailable,values=unavailable?{value:null,yoy:null,mom:null,cytd:null}:demandShareComparisons(point.history||[],key,month),row=body.insertRow(),label=document.createElement('th');label.scope='row';label.textContent=name;row.append(label);
   row.insertCell().textContent=pct(!monthly&&!unavailable?point.b[key]:values.value);
-  for(const value of [values.yoy,values.mom,values.cytd]){const cell=row.insertCell();cell.textContent=value==null?'n/a':(value>0?'+':'')+value.toFixed(1)+' pp';cell.className=value>0?'positive':value<0?'negative':'';}
+  if(!isMtd())for(const value of [values.yoy,values.mom,values.cytd]){const cell=row.insertCell();cell.textContent=value==null?'n/a':(value>0?'+':'')+value.toFixed(1)+' pp';cell.className=value>0?'positive':value<0?'negative':'';}
  }
  const shares=document.createElement('div');shares.className='demand-tip-sub';shares.textContent='Plotted shares · SOM '+pct(point.b.retail_share)+' · SOS '+pct(point.b.search_share)+' · Inventory '+(point.inventoryUnavailable?'n/a':pct(point.b.inventory_share));
- const note=document.createElement('div');note.className='demand-tip-note';note.textContent='Changes in percentage points · CYTD vs prior-year CYTD.';
+ const note=document.createElement('div');note.className='demand-tip-note';note.textContent=isMtd()?'Reported MTD · no full-month comparisons.':'Changes in percentage points · CYTD vs prior-year CYTD.';
  const header=document.createElement('div');header.className='demand-tip-header';header.append(heading);
  const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=position.label;badge.title=position.quadrant+' · '+position.basis;header.append(badge);}
  tip.replaceChildren(header);

@@ -4,13 +4,14 @@ const assert=require('node:assert/strict');
 try{
  await page.goto(process.env.DASHBOARD_TEST_URL||'http://127.0.0.1:8765/quadchart.html');
  await page.locator('#brandDashboard .source-details').waitFor();
+ await page.locator('#brandMonth').selectOption({label:'Nov 2026'});
  const disclosure=page.locator('.source-details');
  assert.equal(await disclosure.count(),1);
  assert.ok(await disclosure.locator('.refresh-exposed time').isVisible());
  assert.ok(!await disclosure.locator('ol').isVisible());
  await disclosure.locator('summary').click();
  assert.equal(await disclosure.locator('.source-flow li').count(),5);
- assert.equal(await disclosure.locator('.source-provenance tbody tr').count(),6);
+ assert.equal(await disclosure.locator('.source-provenance tbody tr').count(),10);
  assert.ok(await disclosure.locator('.source-provenance').isVisible());
  for(const width of [1600,700,390]){
   await page.setViewportSize({width,height:1050});

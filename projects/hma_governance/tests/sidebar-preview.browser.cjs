@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
  try{
   await page.goto(process.env.DASHBOARD_TEST_URL||'http://127.0.0.1:8765/quadchart.html');
   await page.locator('.sidebar-preview').waitFor();
+  await page.locator('#brandMonth').selectOption({label:'Nov 2026'});
   assert.equal(await page.locator('#brandDashboard').isVisible(),true,'Brand is the landing view');
   assert.equal(await page.locator('#demandNationalTitle').textContent(),'OEMs by Nation');
   assert.equal(await page.locator('#supplyNationalTitle').textContent(),'OEMs by Nation');

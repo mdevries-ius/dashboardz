@@ -11,6 +11,8 @@ const node=()=>({className:'',dataset:{},innerHTML:'',classList:{add(){}},setAtt
 const ctx=vm.createContext({models,state:{model:0,current:0},months:['2026-11-01'],norm:v=>v.toLowerCase().replaceAll(' ','_'),fmtMonth:v=>v.slice(0,7),document:{createElement:node}});
 vm.runInContext(readFileSync(new URL('assets/compact_metrics.js',root),'utf8').split('const nativeRenderVehicleHero')[0],ctx);
 vm.runInContext(readFileSync(new URL('assets/supplemental_metrics.js',root),'utf8').replace('__HYUNDAI_SUPPLEMENTAL_METRICS__',JSON.stringify(payload)),ctx);
+ctx.DATA={};
+vm.runInContext(readFileSync(new URL('assets/marketview.js',root),'utf8'),ctx);
 ctx.addKpiBreakdown=()=>{};
 test('breakdown cutoff uses unrounded observed shares only, excluding Hyundai and Genesis',()=>{
  const row={retail_share:.02,search_share:.02,inventory_share:null,search_volume:0};

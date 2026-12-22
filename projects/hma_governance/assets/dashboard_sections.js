@@ -15,6 +15,7 @@ function syncDashboardSection(){
  const controls=document.querySelector(state.brand?'#brandDashboard > .controls':'main.page > .controls');
  const sources=document.querySelector('.control-source');
  if(sources.parentElement!==controls)controls.append(sources);
+ syncMarketView(controls);
  markAnalysis(state.analysis||'exec-summary');
 }
 const analysisBrandDashboard=showBrandDashboard,analysisModelDashboard=showModelDashboard;
@@ -36,7 +37,7 @@ document.addEventListener('click',event=>{
 document.addEventListener('click',event=>{
  const button=event.target.closest('.kpi-sort');if(!button)return;
  const table=button.closest('table'),mix=button.closest('.trim-mix-card'),host=table?.tBodies[0]||mix;if(!host)return;
- const column=+button.dataset.column,descending=button.dataset.order!=='descending',rows=table?[...host.rows].filter(row=>row.cells.length===5):[...host.querySelectorAll('.trim-mix-row:not(.trim-mix-labels)')];
+ const column=+button.dataset.column,descending=button.dataset.order!=='descending',rows=table?[...host.rows].filter(row=>row.cells.length===table.tHead.rows[0].cells.length):[...host.querySelectorAll('.trim-mix-row:not(.trim-mix-labels)')];
  const value=row=>{if(mix&&column===0)return +row.dataset.band;const text=(table?row.cells[column]:row.children[column]).textContent.trim();if(column===0)return text;return /^(n\/a|—|–|-|)$/i.test(text)?null:Number(text.replace(/[^\d.+-]/g,''));};
  rows.sort((a,b)=>{const x=value(a),y=value(b);if(x==null||!Number.isFinite(x)&&typeof x==='number')return y==null?0:1;if(y==null||!Number.isFinite(y)&&typeof y==='number')return -1;const result=typeof x==='string'?x.localeCompare(y,undefined,{numeric:true}):x-y;return descending?-result:result;});
  for(const sort of host.closest('.hero-metric').querySelectorAll('.kpi-sort')){sort.textContent=sort.dataset.label;delete sort.dataset.order;sort.closest('th')?.setAttribute('aria-sort','none');}
