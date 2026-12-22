@@ -12,6 +12,16 @@ const ctx=vm.createContext({models,state:{model:0,current:0},months:['2026-11-01
 vm.runInContext(readFileSync(new URL('assets/compact_metrics.js',root),'utf8').split('const nativeRenderVehicleHero')[0],ctx);
 vm.runInContext(readFileSync(new URL('assets/supplemental_metrics.js',root),'utf8').replace('__HYUNDAI_SUPPLEMENTAL_METRICS__',JSON.stringify(payload)),ctx);
 ctx.addKpiBreakdown=()=>{};
+test('breakdown cutoff uses unrounded observed shares only, excluding Hyundai and Genesis',()=>{
+ const row={retail_share:.02,search_share:.02,inventory_share:null,search_volume:0};
+ const low={...row,search_share:.01999};
+ assert.equal(ctx.belowKpiCutoff(row,['ford_example']),false);
+ assert.equal(ctx.belowKpiCutoff(low,['ford_example']),true);
+ assert.equal(ctx.belowKpiCutoff({...row,inventory_share:0},['ford_example']),true);
+ assert.equal(ctx.belowKpiCutoff(low,['hyundai_santa_cruz']),false);
+ assert.equal(ctx.belowKpiCutoff(low,['genesis_gv60']),false);
+ assert.equal(ctx.belowKpiCutoff(low,['kia_ev6']),true);
+});
 test('CYTD breakdown shares use summed denominators and report percentage-point change',()=>{
  ctx.cytdRows=[{month:'2025-01-01',retail_units:1,segment_retail_units:10},{month:'2025-02-01',retail_units:2,segment_retail_units:10},{month:'2026-01-01',retail_units:3,segment_retail_units:10},{month:'2026-02-01',retail_units:3,segment_retail_units:10}];
  assert.equal(vm.runInContext("kpiCytdComparison(cytdRows,'retail_share','share','2026-02-01').text",ctx),'+15.0 pp');

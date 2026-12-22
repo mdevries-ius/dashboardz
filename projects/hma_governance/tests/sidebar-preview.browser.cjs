@@ -31,6 +31,8 @@ const assert=require('node:assert/strict');
   assert.match(await page.locator('#demandNationalPlot .demand-hover-guide').first().evaluate(node=>getComputedStyle(node).animationName),/demand-guide-extend/);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#demandNationalPlot .demand-hover-guide').first().evaluate(node=>getComputedStyle(node).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
   assert.ok(await page.locator('#demandHover').isVisible());
+  assert.ok(await page.locator('#demandHover .demand-position-badge').isVisible());
+  assert.match(await page.locator('#demandHover .demand-position-badge').getAttribute('title'),/(Top|Bottom) (Left|Right)/);
   assert.deepEqual(await page.locator('#demandHover thead th').allTextContents(),['Metric','Share','Y/Y','M/M','CYTD']);
   assert.deepEqual(await page.locator('#demandHover tbody th').allTextContents(),['Retail share','Search share','Inventory share']);
   assert.match(await page.locator('#demandHover tbody tr').first().locator('td').first().textContent(),/%$/);

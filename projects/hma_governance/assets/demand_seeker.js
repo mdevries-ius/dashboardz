@@ -4,7 +4,9 @@ function renderSeeker(analysis){
  const supply=analysis==='supply',$s=id=>$(id.replace(/^demand/,analysis)),yKey=supply?'inventory_share':'search_share';
  if($('demandHover'))$('demandHover').hidden=true;
  const panel=$s('demandSeeker'),model=models[state.model],month=months[state.current],brandView=Boolean(state.brand);
- state.demandBrand=brandView;$(brandView?'brandDemandMount':'modelDemandMount').append(panel);
+ state.demandBrand=brandView;
+ const mount=$(brandView?'brandDemandMount':'modelDemandMount');
+ if(panel.parentElement!==mount)mount.append(panel);
  const filter=$s('demandGeo'),previous=filter.value,mode=state.special?'special':'standard';
  const regions=regional.filter(r=>r.model===model&&r.segment_mode===mode&&r.region_cd!=='NTL'&&r.region_cd!=='NH'&&r.month===month),snapshot=DEMAND_SEEKER[model];
  const deckWindow=!brandView&&month==='2026-11-01'&&state.comparison==='cytd'&&state.special&&snapshot;
@@ -34,14 +36,38 @@ function renderSeeker(analysis){
  }));
  const national=candidates.filter(r=>visible.has(r.id));
  const geo=brandView?regions.filter(r=>filter.value==='all'||filter.value===r.region_cd).map(r=>({name:r.region,b:brandPointAt('Hyundai',r.region_cd),history:brandMarketRows('Hyundai',r.region_cd)})):modelGeo;
+ const overlay=$s('demandOverlay'),previousOverlay=overlay.value,overlayNames=brandView?rankedBrands().filter(name=>name!=='Hyundai'&&brandMarketRows(name).some(r=>r.month===month)&&!(supply&&norm(name)==='tesla'&&brandPointAt(name,'NTL')?.inventory_units<=1)):[];
+ overlay.replaceChildren(new Option('None',''),...overlayNames.map(name=>new Option(name.replaceAll('_',' '),name)));overlay.value=overlayNames.includes(previousOverlay)?previousOverlay:'';
+ overlay.disabled=!brandView;overlay.title=brandView?'Compare an OEM across the same regions.':'Competitor-by-region model observations are not available in this extract; OEM overlays are available in Brand view.';
+ if(overlay.value){const name=overlay.value;for(const region of regions.filter(r=>filter.value==='all'||filter.value===r.region_cd))geo.push({name:name.replaceAll('_',' ')+' · '+region.region,b:brandPointAt(name,region.region_cd),history:brandMarketRows(name,region.region_cd),color:'#efaaaa',overlay:true,inventoryUnavailable:norm(name)==='tesla'&&brandPointAt(name,'NTL')?.inventory_units<=1});}
  const benchmark=brandView?brandPointAt('Hyundai','NTL'):filter.value==='dma'?fromDeck(snapshot.national[0]):current;
+ const nationalPositions=national.map(point=>({...point,position:seekerPosition(point,'national',yKey,null,candidates)}));
+ const geoPositions=geo.map(point=>({...point,position:seekerPosition(point,'geo',yKey,benchmark,[],state[analysis+'MatchAxes'])}));
  $s('demandNationalTitle').textContent=brandView?'OEMs by Nation':'National '+(target?.segment||snapshot?.retail_segment||model);
  $s('demandGeoTitle').textContent=(brandView?'Hyundai':model)+(filter.value==='dma'?' by DMA':' by region');$s('demandPeriod').textContent=periodLabel();
  $s('demandBenchmark').textContent=benchmark?'National average | SOM '+pct(benchmark.retail_share)+' · '+(supply?'SOI '+pct(benchmark.inventory_share):'SOS '+pct(benchmark.search_share)+' · Inventory share '+pct(benchmark.inventory_share)):'';
- drawDemandSeeker(analysis+'NationalPlot',national,null,'national',brandView?'Hyundai':model);drawDemandSeeker(analysis+'GeoPlot',geo,benchmark,'geo',brandView?'Hyundai':model);
+ drawDemandSeeker(analysis+'NationalPlot',nationalPositions,null,'national',brandView?'Hyundai':model);drawDemandSeeker(analysis+'GeoPlot',geoPositions,benchmark,'geo',brandView?'Hyundai':model);
  const trailCount=panel.querySelectorAll('.demand-prior-mark').length;
  const baseline={mom:'prior month',yoy:'same month last year',cytd:'prior-year CYTD',prior3ma:'prior 3-month average'}[state.comparison];
  $s('demandTrails').checked=state[analysis+'Trails']!==false;$s('demandTrails').title=trailCount?'Hollow marks: '+baseline+'. Dashed lines lead to the selected period.':'No matching historical positions for this selection.';
+ $s('demandMatchAxes').checked=Boolean(state[analysis+'MatchAxes']);
+}
+function seekerPosition(point,kind,yKey,benchmark,peers,matchAxes=false){
+ const supply=yKey==='inventory_share',valid=row=>Number.isFinite(row?.retail_share)&&Number.isFinite(row?.[yKey]);
+ if(!valid(point.b)||(supply&&point.inventoryUnavailable))return null;
+ const median=values=>{const sorted=values.sort((a,b)=>a-b),n=sorted.length;return n?((sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2):null;};
+ const universe=peers.filter(peer=>valid(peer.b)&&!(supply&&peer.inventoryUnavailable));
+ const x=kind==='geo'?benchmark?.retail_share:median(universe.map(peer=>peer.b.retail_share)),y=kind==='geo'?benchmark?.[yKey]:median(universe.map(peer=>peer.b[yKey]));
+ if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+ const right=point.b.retail_share>=x,top=point.b[yKey]>=y;
+ let label,detail='';
+ if(top&&right)label='Balanced High Performer';
+ else if(!top&&!right)label='Balanced Low Performer';
+ else if(top){label=supply?'Supply surplus':'Demand Surplus';detail=supply?'Potential conversion bottleneck; price or incentive weakness.':'Potential supply / pricing issue.';}
+ else{label=supply?'Supply deficit':'Demand deficit';detail=supply?'Potential supply chain bottleneck or overheated price / incentive.':'Potential traffic bottleneck and/or overheated conversion.';}
+ const above=(kind==='national'||matchAxes)&&point.b[yKey]>point.b.retail_share+1e-9;
+ const parity=above?(supply?'Above parity: Supply surplus, potential conversion bottleneck; price or incentive weakness.':'Above parity: Demand surplus, potential conversion bottleneck or marquee product.'):'';
+ return {label,detail,parity,quadrant:(top?'Top':'Bottom')+' '+(right?'Right':'Left'),basis:kind==='geo'?'Quadrants vs national averages.':'Quadrants vs full-peer-set median shares.'};
 }
 function seekerOemColor(name){const palette={hyundai:'#002060',toyota:'#c78c37',ford:'#4388d6',chevrolet:'#d4b448',honda:'#00aad2',kia:'#c73e46',nissan:'#ad6dcd',tesla:'#dd6666',mercedes_benz:'#8396b5',bmw:'#6484df',ram:'#c67b54',gmc:'#a86262',jeep:'#9b9b50',lexus:'#aa7fb0',subaru:'#60a381'};let hash=0;for(const ch of norm(name))hash=(hash*31+ch.charCodeAt(0))>>>0;return palette[norm(name)]||'hsl('+(hash%360)+' 55% 58%)';}
 function demandPriorPoint(point,yKey='search_share'){
@@ -62,6 +88,58 @@ function demandSeekerDomains(values,benchmark,kind,model,yKey='search_share'){
  }
  if(kind==='national'){const min=Math.min(result.x.min,result.y.min),max=Math.max(result.x.max,result.y.max);result.x={...result.x,min,max};result.y={...result.y,min,max};}return result;
 }
+// The horizontal projection preserves the plotted Y share; the vertical one preserves X.
+// Use the plotted period (including CYTD), not the tooltip's monthly comparison row.
+function addSeekerValues(layer,{cx,cy,r,point,endpoints,yKey},bounds){
+ const gap=7,height=22;
+ const occupied=[{x:cx-r-gap,y:cy-r-gap,width:2*(r+gap),height:2*(r+gap)}];
+ const values=[[yKey,yKey==='search_share'?'SOS':'SOI'],['retail_share','SOM']];
+ values.forEach(([key,label],i)=>{
+  const [ax,ay]=endpoints[i]||[cx,cy],vertical=i===1;
+  const group=el('g',{class:'demand-guide-value','data-share':key});
+  const text=el('text',{'text-anchor':'middle',y:15},label+' '+pct(point.b[key]));
+  group.append(text);layer.append(group);
+  const width=Math.ceil(text.getComputedTextLength())+14;
+  const dx=ax<cx?-1:1,dy=ay<cy?-1:1;
+  const along=vertical?[0,dy]:[dx,0],across=vertical?[-dx,0]:[0,-dy];
+  // On or near parity the endpoints can coincide. Try both sides of each line.
+  const placements=[along,across,across.map(n=>-n),along.map(n=>-n)].map(([sx,sy])=>[
+   ax-width/2+sx*(width/2+gap),ay-height/2+sy*(height/2+gap)
+  ]);
+  // For short guides, also test just outside the ring or the other label.
+  for(const box of occupied)placements.push(
+   [ax-width/2,box.y-height-4],[ax-width/2,box.y+box.height+4],
+   [box.x-width-4,ay-height/2],[box.x+box.width+4,ay-height/2]
+  );
+  let best;
+  for(const [x,y] of placements){
+   const left=Math.max(bounds.left+2,Math.min(x,bounds.right-width-2));
+   const top=Math.max(bounds.top+2,Math.min(y,bounds.bottom-height-2));
+   const hits=occupied.some(b=>left<b.x+b.width+2&&left+width+2>b.x&&top<b.y+b.height+2&&top+height+2>b.y);
+   const score=(hits?10000:0)+Math.abs(x-left)+Math.abs(y-top)+Math.hypot(ax-left-width/2,ay-top-height/2)*.01;
+   if(!best||score<best.score)best={x:left,y:top,width,height,score};
+   if(!hits&&x===left&&y===top)break;
+  }
+  occupied.push(best);
+  group.setAttribute('transform','translate('+best.x+' '+best.y+')');
+  text.setAttribute('x',width/2);
+  group.prepend(el('rect',{width,height,rx:3}));
+ });
+}
+function placeSeekerTooltip(tip,event,layer){
+ const {width,height}=tip.getBoundingClientRect(),guides=layer.getBoundingClientRect(),gap=14;
+ const clamp=(v,max)=>Math.max(8,Math.min(v,max-8));
+ const left=clamp(event.clientX+gap,innerWidth-width),top=clamp(event.clientY+gap,innerHeight-height);
+ const options=[[left,top],[guides.right+gap,top],[guides.left-gap-width,top],[left,guides.bottom+gap],[left,guides.top-gap-height]];
+ let best;
+ for(const [x,y] of options){
+  const l=clamp(x,innerWidth-width),t=clamp(y,innerHeight-height);
+  const overlap=Math.max(0,Math.min(l+width,guides.right)-Math.max(l,guides.left))*Math.max(0,Math.min(t+height,guides.bottom)-Math.max(t,guides.top));
+  if(!best||overlap<best.overlap)best={l,t,overlap};
+  if(!overlap)break;
+ }
+ tip.style.left=best.l+'px';tip.style.top=best.t+'px';
+}
 function drawDemandSeeker(id,rows,benchmark,kind,model){
  const supply=id.startsWith('supply'),analysis=supply?'supply':'demand',yKey=supply?'inventory_share':'search_share';
  const svg=$(id),spec=DEMAND_REFERENCE[kind],width=Math.max(280,svg.getBoundingClientRect().width),height=Math.max(260,width*spec.height/spec.width);
@@ -71,6 +149,7 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  rows=rows.filter(row=>valid(row.b)&&!(supply&&row.inventoryUnavailable)).map(row=>({...row,prior:state[analysis+'Trails']===false?null:demandPriorPoint(row,yKey)}));svg.append(el('rect',{x:1,y:1,width:width-2,height:height-2,fill:'none',stroke:'var(--line)',class:'demand-frame'}));
  if(!rows.length){svg.append(el('text',{x:width/2,y:height/2,'text-anchor':'middle',class:'demand-axis'},'No observations for the selected period'));return;}
  const domain=demandSeekerDomains(rows.flatMap(r=>[r.b,r.prior].filter(Boolean)),benchmark,kind,model,yKey),x=v=>L+(v-domain.x.min)/(domain.x.max-domain.x.min)*W,y=v=>T+H-(v-domain.y.min)/(domain.y.max-domain.y.min)*H;
+ if(kind==='geo'&&state[analysis+'MatchAxes']){const min=Math.min(domain.x.min,domain.y.min),max=Math.max(domain.x.max,domain.y.max),step=Math.max(domain.x.step,domain.y.step);domain.x={min,max,step};domain.y={min,max,step};}
  for(const [axis,d] of Object.entries(domain)){
   const step=Math.max(d.step,(d.max-d.min)/10),count=Math.floor((d.max-d.min)/step+.00001);
   for(let i=0;i<=count;i++){const value=d.min+i*step;
@@ -78,30 +157,38 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
    else svg.append(el('line',{x1:L,x2:L+W,y1:y(value),y2:y(value),class:'demand-gridline'}),el('text',{x:L-8,y:y(value)+4,'text-anchor':'end',class:'demand-tick'},pct(value)));
   }
  }
- if(kind==='national'){const lo=Math.max(domain.x.min,domain.y.min),hi=Math.min(domain.x.max,domain.y.max);svg.append(el('line',{x1:x(lo),y1:y(lo),x2:x(hi),y2:y(hi),class:'demand-reference-line'}));}
- else if(valid(benchmark))svg.append(el('line',{x1:x(benchmark.retail_share),x2:x(benchmark.retail_share),y1:T,y2:T+H,class:'demand-reference-line'}),el('line',{x1:L,x2:L+W,y1:y(benchmark[yKey]),y2:y(benchmark[yKey]),class:'demand-reference-line'}));
+ const parity=kind==='national'||state[analysis+'MatchAxes'];
+ if(parity){const lo=Math.max(domain.x.min,domain.y.min),hi=Math.min(domain.x.max,domain.y.max);svg.append(el('line',{x1:x(lo),y1:y(lo),x2:x(hi),y2:y(hi),class:'demand-reference-line demand-parity-line'}));}
+ if(kind==='geo'&&valid(benchmark)){svg.append(el('line',{x1:x(benchmark.retail_share),x2:x(benchmark.retail_share),y1:T,y2:T+H,class:'demand-reference-line'}),el('line',{x1:L,x2:L+W,y1:y(benchmark[yKey]),y2:y(benchmark[yKey]),class:'demand-reference-line'}));}
  svg.append(el('text',{x:L+W/2,y:height-9,'text-anchor':'middle',class:'demand-axis'},'Share of Market'),el('text',{transform:'translate('+Math.max(15,L-50)+' '+(T+H/2)+') rotate(-90)','text-anchor':'middle',class:'demand-axis'},supply?'Share of Inventory':'Share of Search'));
  const maxStock=Math.max(.001,...rows.map(r=>Number.isFinite(r.b.inventory_share)?r.b.inventory_share:0)),maxRadius=kind==='geo'?Math.min(14,Math.min(W,H)*.05):Math.min(24,Math.min(W,H)*.25*spec.bubbleScale/100*.48),labels=[];
  const trailLayer=el('g',{'pointer-events':'none',class:'demand-trail-layer','aria-hidden':'true'}),hoverLayer=el('g',{'pointer-events':'none',class:'demand-hover-layer','aria-hidden':'true'});svg.append(trailLayer);
  let activeDot=null;
  for(const point of rows){const {b,name,focus}=point;
-  const hasStock=!point.inventoryUnavailable&&Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):8,cx=x(b.retail_share),cy=y(b[yKey]),color=kind==='geo'?'var(--demand-geo,#002060)':point.color||(focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F');
+  const hasStock=!point.inventoryUnavailable&&Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):8,cx=x(b.retail_share),cy=y(b[yKey]),color=point.color||(kind==='geo'?'var(--demand-geo,#002060)':focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F');
   const description=name+' · SOM '+pct(b.retail_share)+' · SOS '+pct(b.search_share)+' · Inventory share '+(hasStock?pct(b.inventory_share):'unavailable');
   const dot=el('circle',{cx,cy,r,fill:hasStock?color:'#84929F','fill-opacity':.4,stroke:hasStock?color:'#84929F','stroke-width':focus?2:1.5,class:'demand-mark',tabindex:'0','aria-label':description});
-  let trail=null;if(point.prior){const px=x(point.prior.retail_share),py=y(point.prior[yKey]);trail=el('g',{class:'demand-trail'});trail.append(el('line',{x1:px,y1:py,x2:cx,y2:cy,class:'demand-trail-line'}),el('circle',{cx:px,cy:py,r:3.5,class:'demand-prior-mark'}));trailLayer.append(trail);}
+  let trail=null;if(point.prior){const px=x(point.prior.retail_share),py=y(point.prior[yKey]);trail=el('g',{class:'demand-trail'});if(point.overlay)trail.style.setProperty('--trail-color',color);trail.append(el('line',{x1:px,y1:py,x2:cx,y2:cy,class:'demand-trail-line'}),el('circle',{cx:px,cy:py,r:3.5,class:'demand-prior-mark'}));trailLayer.append(trail);}
   const hit=el('circle',{cx,cy,r:Math.max(10,r),fill:'transparent',class:'demand-hit','aria-hidden':'true'});
-  const move=event=>{const tip=demandHover(),box=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-box.width-8,event.clientX+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-box.height-8,event.clientY+14))+'px';};
+  const move=event=>placeSeekerTooltip(demandHover(),event,hoverLayer);
   const enter=event=>{activeDot=dot;svg.querySelectorAll('.demand-trail.is-hovered').forEach(node=>node.classList.remove('is-hovered'));trail?.classList.add('is-hovered');hoverLayer.replaceChildren();
-   const endpoints=kind==='national'?[[x(b[yKey]),cy],[cx,y(b.retail_share)]]:valid(benchmark)?[[x(benchmark.retail_share),cy],[cx,y(benchmark[yKey])]]:[];
+   const endpoints=parity?[[x(b[yKey]),cy],[cx,y(b.retail_share)]]:valid(benchmark)?[[x(benchmark.retail_share),cy],[cx,y(benchmark[yKey])]]:[];
    for(const [ex,ey] of endpoints)hoverLayer.append(el('line',{x1:cx,y1:cy,x2:ex,y2:ey,pathLength:1,class:'demand-hover-guide'}),el('circle',{cx:ex,cy:ey,r:3,class:'demand-hover-anchor'}));
    hoverLayer.append(el('circle',{cx,cy,r:r+4,class:'demand-hover-ring'}));
+   addSeekerValues(hoverLayer,{cx,cy,r,point,endpoints,yKey}, {left:L,top:T,right:L+W,bottom:T+H});
    const tip=demandHover();renderDemandHover(tip,point);tip.hidden=false;if(event.type==='focus'){const box=dot.getBoundingClientRect();move({clientX:box.right,clientY:box.top});}else move(event);};
   const leave=()=>{if(activeDot!==dot)return;activeDot=null;hoverLayer.replaceChildren();trail?.classList.remove('is-hovered');demandHover().hidden=true;};
   for(const node of [dot,hit]){node.addEventListener('pointerenter',enter);node.addEventListener('pointermove',move);node.addEventListener('pointerleave',leave);}
   dot.addEventListener('focus',enter);dot.addEventListener('blur',leave);
   const center=el('circle',{cx,cy,r:2.5,class:'demand-center','pointer-events':'none'});
   const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'start',class:'demand-point-label','pointer-events':'none'},name);svg.append(dot,center,hit,text);labels.push({node:text,cx,cy,r,isTarget:focus});
+  if(point.overlay)text.style.setProperty('fill',color,'important');
   if(!hasStock){const cross=el('path',{d:'M'+(cx-4)+' '+(cy-4)+'L'+(cx+4)+' '+(cy+4)+'M'+(cx-4)+' '+(cy+4)+'L'+(cx+4)+' '+(cy-4),class:'demand-missing-inventory','pointer-events':'none',fill:'none',stroke:'var(--red)','stroke-width':2});svg.append(cross);}
+ }
+ if(kind==='geo'&&valid(benchmark)){
+  const node=el('text',{class:'demand-point-label demand-benchmark-label','pointer-events':'none'},model+' national avg.');
+  svg.append(node);
+  labels.push({node,cx:x(benchmark.retail_share),cy:y(benchmark[yKey]),r:4,isTarget:true});
  }
  svg.append(hoverLayer);
  placeLabels(labels,{left:L,top:T,right:L+W,bottom:T+H});
@@ -110,6 +197,7 @@ $('demandGeo').onchange=renderDemandSeeker;
 $('demandTrails').onchange=event=>{state.demandTrails=event.target.checked;renderDemandSeeker();};
 $('supplyGeo').onchange=()=>renderSeeker('supply');
 $('supplyTrails').onchange=event=>{state.supplyTrails=event.target.checked;renderSeeker('supply');};
+for(const analysis of ['demand','supply']){$(analysis+'MatchAxes').onchange=event=>{state[analysis+'MatchAxes']=event.target.checked;renderSeeker(analysis);};$(analysis+'Overlay').onchange=()=>renderSeeker(analysis);}
 function demandHover(){let tip=$('demandHover');if(!tip){tip=document.createElement('div');tip.id='demandHover';tip.className='demand-tooltip';tip.role='tooltip';tip.hidden=true;document.body.append(tip);}return tip;}
 function demandVolumeComparisons(history,key,month){
  const byMonth=new Map(history.map(r=>[r.month,r])),get=date=>{const value=byMonth.get(date)?.[key];return Number.isFinite(value)?value:null;},change=(a,b)=>a==null||b==null||b===0?null:(a/b-1)*100;
@@ -135,7 +223,13 @@ function renderDemandHover(tip,point){
  }
  const shares=document.createElement('div');shares.className='demand-tip-sub';shares.textContent='Plotted shares · SOM '+pct(point.b.retail_share)+' · SOS '+pct(point.b.search_share)+' · Inventory '+(point.inventoryUnavailable?'n/a':pct(point.b.inventory_share));
  const note=document.createElement('div');note.className='demand-tip-note';note.textContent='Changes in percentage points · CYTD vs prior-year CYTD.';
- tip.replaceChildren(heading,sub,table);if(state.comparison==='cytd'&&monthly)tip.append(shares);tip.append(note);
+ const header=document.createElement('div');header.className='demand-tip-header';header.append(heading);
+ const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=position.label;badge.title=position.quadrant+' · '+position.basis;header.append(badge);}
+ tip.replaceChildren(header);
+ if(position?.detail){const detail=document.createElement('div');detail.className='demand-position-detail';detail.textContent=position.detail;tip.append(detail);}
+ if(position?.parity){const parity=document.createElement('div');parity.className='demand-parity-note';parity.textContent=position.parity;tip.append(parity);}
+ tip.append(sub,table);if(state.comparison==='cytd'&&monthly)tip.append(shares);tip.append(note);
+ if(position){const basis=document.createElement('div');basis.className='demand-tip-note';basis.textContent=position.basis;tip.append(basis);}
  if(point.inventoryUnavailable){const coverage=document.createElement('div');coverage.className='demand-tip-note';coverage.textContent='Tesla inventory share is unavailable: the source snapshot has only one unit, not usable brand-level inventory coverage.';tip.append(coverage);}
 }
 const demandResize=new ResizeObserver(entries=>{for(const {target} of entries){if(target._demandArgs&&target.getBoundingClientRect().width>0&&Math.abs(target.getBoundingClientRect().width-target._demandWidth)>1)drawDemandSeeker(...target._demandArgs);}});

@@ -28,7 +28,7 @@ function trimAllocation(prefix,month){
  const total=rows.reduce((sum,r)=>sum+r.average_inventory,0);
  return hyundaiPriceBands.map(([,lo,hi])=>total>0?rows.filter(r=>r.weighted_advertised_price>=lo&&r.weighted_advertised_price<hi).reduce((sum,r)=>sum+r.average_inventory,0)/total:null);
 }
-function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero'){
+function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero',hiddenModels=new Set()){
  const current=history.find(r=>r.month===month),date=new Date(month+'T00:00:00Z'),shift=n=>{const d=new Date(date);d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},value=compactMetricValue(current,key);
  const fmt=v=>v==null?'n/a':type==='currency'?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v):v.toFixed(1);
  const change=(prior,currentValue=value)=>{const v=compactMetricValue(prior,key);if(v==null||currentValue==null||(type==='currency'&&v===0))return {text:'n/a',direction:''};const d=type==='currency'?(currentValue/v-1)*100:currentValue-v;return {text:(d>0?'+':'')+d.toFixed(1)+(type==='currency'?'%':' pts'),direction:d>0?'positive':d<0?'negative':''};};
@@ -51,11 +51,12 @@ function supplementalCard(metricLabel,source,key,type,history,month,prefix='hero
   const segment=breakdownDates.map(date=>source.find(row=>row.month===date&&row.rankKey===targetKey)?.segment).find(Boolean);
   const peers=source.filter(row=>segment&&row.segment===segment&&row.rankKey!==targetKey);
   const index=new Map(peers.map(row=>[row.rankKey+'|'+row.month,row]));
-  peerRows=[...new Set(peers.map(row=>row.rankKey))].sort().map(id=>[label(id),...breakdownDates.map(date=>index.get(id+'|'+date)),peers.filter(row=>row.rankKey===id)]);
+  peerRows=[...new Set(peers.map(row=>row.rankKey))].sort().map(id=>[label(id),...breakdownDates.map(date=>index.get(id+'|'+date)),peers.filter(row=>row.rankKey===id),id]);
  }
- addKpiBreakdown(article,metricLabel,peerRows.map(([name,row,prior,year,history])=>{
+ addKpiBreakdown(article,metricLabel,peerRows.map(([name,row,prior,year,history,modelKey])=>{
   const currentValue=compactMetricValue(row,key);
-  return [name,fmt(currentValue),change(prior,currentValue),change(year,currentValue),kpiCytdComparison(history,key,type,month)];
+  const belowCutoff=modelKey&&(hiddenModels.has(modelKey)||belowKpiCutoff(row,[modelKey]));
+  return [name,fmt(currentValue),change(prior,currentValue),change(year,currentValue),kpiCytdComparison(history,key,type,month),belowCutoff];
  }));
  return article;
 }
@@ -73,10 +74,10 @@ function trimBandDetail(prefix,month,band){
  if(!rows.length)return '<div class="trim-empty">No priced inventory observations in this band.</div>';
  return '<table aria-label="Trims within '+escape(hyundaiPriceBands[band][0])+'"><thead><tr><th>Trim</th><th>Avg. price</th><th>Inventory</th><th>% of band</th></tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+escape((prefix==='brandHero'?r.model.replaceAll('_',' ')+' · ':'')+r.trim)+'</th><td>$'+Math.round(r.price).toLocaleString('en-US')+'</td><td>'+Math.round(r.inventory).toLocaleString('en-US')+'</td><td>'+(r.share*100).toFixed(1)+'%</td></tr>').join('')+'</tbody></table>';
 }
-function renderSupplementalMetrics(host,prefix){
+function renderSupplementalMetrics(host,prefix,hiddenModels){
  const month=months[state.current],history=supplementalHistory(prefix),anchor=host.children[4];
  const priceSource=month==='2026-11-01'?'CloudTheory · priced in-stock inventory':'CloudTheory';
- for(const [label,source,key,type] of [['Weighted price',priceSource,'weighted_avg_price','currency'],['Price index','CloudTheory · native segment / TCG','price_inventory_weighted_index','points'],['Incentive PNVs','Cox Automotive','incentive_pnv','currency'],['Incentive index','Cox Automotive · native segment / TCG','incentive_index','points']])host.insertBefore(supplementalCard(label,source,key,type,history,month,prefix),anchor);
+ for(const [label,source,key,type] of [['Weighted price',priceSource,'weighted_avg_price','currency'],['Price index','CloudTheory · native segment / TCG','price_inventory_weighted_index','points'],['Incentive PNVs','Cox Automotive','incentive_pnv','currency'],['Incentive index','Cox Automotive · native segment / TCG','incentive_index','points']])host.insertBefore(supplementalCard(label,source,key,type,history,month,prefix,hiddenModels),anchor);
  const current=trimAllocation(prefix,month),shift=n=>{const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);},prior=trimAllocation(prefix,shift(-1)),year=trimAllocation(prefix,shift(-12));
  const delta=(a,b)=>{if(a==null||b==null)return '<b class="trim-delta neutral">n/a</b>';const value=Number(((a-b)*100).toFixed(2)),direction=value>0?'positive':value<0?'negative':'neutral';return '<b class="trim-delta '+direction+'">'+(value>0?'+':'')+value.toFixed(2)+'</b>';};
  const mix=document.createElement('article');mix.className='hero-metric trim-mix-card'+(current.every(value=>value==null)?' metric-unavailable':'');

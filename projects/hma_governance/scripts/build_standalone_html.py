@@ -120,7 +120,23 @@ TEMPLATE = r'''<!doctype html>
       <div class="control"><div class="label"><span>Comp display window</span></div><details class="comp-picker" id="compPicker"><summary id="compSummary">All vehicles</summary><div class="comp-menu"><div class="comp-actions"><button type="button" id="showGovernance">DISPLAY MODELS</button><button type="button" id="showAll">SHOW ALL</button><button type="button" id="showNone">CLEAR</button></div><div id="compOptions"></div></div></details></div>
       <div class="control special-control"><label for="specialToggle">Search segmentation</label><div class="toggle-wrap"><label class="switch"><input id="specialToggle" type="checkbox"><span class="track"></span></label><div class="toggle-copy"><strong>Special segmentation</strong><small id="segmentMode">Approved custom sets</small></div></div></div>
     </div>
-    <div class="control-source"><details class="source-details"><summary>Sources &amp; Refresh</summary>__SOURCE_DISCLOSURE__<p class="source-method" id="methodText"></p><span id="refreshDate" hidden></span></details></div>
+    <div class="control-source">
+      <details class="source-details">
+        <summary>Sources &amp; Refresh<span class="refresh-exposed">Dashboard data refreshed: __SOURCE_TIME__</span></summary>
+        <figure class="source-workflow">
+          <figcaption>How the dashboard updates</figcaption>
+          <ol class="source-flow">
+            <li><strong>Extract data</strong>Read search, retail, inventory, pricing and incentive data from Databricks.</li>
+            <li><strong>Validate inputs</strong>Check model and segment mappings and reconcile national totals.</li>
+            <li><strong>Calculate metrics</strong>Compute shares and comparisons before applying display filters.</li>
+            <li><strong>Prepare the readout</strong>Combine the metrics with product news and market context for the executive summary.</li>
+            <li><strong>Build and publish</strong>Check the dashboard, then publish the snapshot to the same link.</li>
+          </ol>
+        </figure>
+        __SOURCE_DISCLOSURE__
+        <p class="source-method">Special segmentation changes model search share only. Retail and inventory use each vehicle’s native segment. Include / Exclude changes which marks appear, not the totals.</p>
+      </details>
+    </div>
   </section>
   <section class="insight-strip" aria-live="polite" aria-labelledby="insightHeading">
     <div><span class="insight-eyebrow">EXECUTIVE READOUT</span><p class="insight-summary" id="insightHeading"></p></div>
@@ -429,6 +445,14 @@ supplemental_script = (ROOT / 'assets/supplemental_metrics.js').read_text().repl
 from build_metric_rank_peers import build_rank_peers
 rank_peers = build_rank_peers()
 rank_peers.pop('source_statements',None) # Audit identifiers remain local, not in the shared HTML.
+# The display family often omits its make (e.g. Santa Cruz). Reuse the exact
+# governed model keys behind the snapshot, keeping the segment in family_key.
+breakdown_keys = {}
+for dataset in ('google_adops', 'srs_retail', 'cloudtheory_inventory'):
+    path = GOVERNED_DATA_PATH.parents[1] / 'raw' / f'{dataset}_competitor_families.json'
+    for family in json.loads(path.read_text())['rows']:
+        breakdown_keys.setdefault(family['family_key'], set()).update(family['source_models'])
+rank_peers['breakdownKeys'] = {family: sorted(ids) for family,ids in breakdown_keys.items()}
 rank_peers['prices'] = [{**row,'month':row['date_month'],'rankKey':row['make']+'_'+row['model_series'],'price_inventory_weighted_index':row['price_index']} for row in json.loads((supplemental_root/'hyundai_cloudtheory_segment_model_metrics_monthly.json').read_text()) if row['region_code']=='NTL' and row['date_month']<=source_payload['current_month']]
 rank_peers['incentives'] = [{**row,'month':row['date_month'],'rankKey':row['make_model']} for row in json.loads((supplemental_root/'hyundai_cox_segment_incentives_monthly.json').read_text()) if row['date_month']<=source_payload['current_month']]
 rank_script = (ROOT / 'assets/metric_ranks.js').read_text().replace('__METRIC_RANK_PEERS__',json.dumps(rank_peers).replace('</','<\\/'))
@@ -438,7 +462,7 @@ OUTPUT = OUTPUT.replace('<body>','<body class="hma-dashboard" data-dashboard-the
 OUTPUT = OUTPUT.replace('</style>', appearance_css+'\n</style>',1)
 OUTPUT = OUTPUT.replace('</body>','<script>'+(ROOT/'assets/dashboard_appearance.js').read_text()+'</script></body>',1)
 OUTPUT = OUTPUT.replace('__SOURCE_DISCLOSURE__',source_disclosure,1)
-OUTPUT = OUTPUT.replace('Sources &amp; Refresh</summary>','Sources &amp; Refresh<span class="refresh-exposed">Dashboard data refreshed: <time datetime="'+escape(source_payload['generated_at'])+'">'+escape(source_refresh_label)+'</time></span></summary>',1)
+OUTPUT = OUTPUT.replace('__SOURCE_TIME__','<time datetime="'+escape(source_payload['generated_at'])+'">'+escape(source_refresh_label)+'</time>',1)
 shell_end = '</section>\n</div>\n<div class="tooltip"'
 assert shell_end in OUTPUT, 'Cannot locate dashboard shell boundary'
 OUTPUT = OUTPUT.replace(shell_end,'</section>\n<div id="hyundai-regressions-root" class="hma-regressions-container"></div>\n'+analytics_html+'\n</div>\n<div class="tooltip"',1)
@@ -465,6 +489,9 @@ OUTPUT=OUTPUT.replace('</style>',(ROOT/'assets/sidebar_preview.css').read_text()
 OUTPUT=OUTPUT.replace('</body>','<script>'+(ROOT/'assets/sidebar_preview.js').read_text()+'</script></body>',1)
 import re
 OUTPUT=re.sub(r'<style>(.*?)</style>',lambda match:'<style>'+match[1].replace('#demandSeeker',':is(#demandSeeker,#supplySeeker)')+'\n#supplySeeker { margin-top:12px; }</style>',OUTPUT,flags=re.S)
+if '--preview-kpi-inline' in sys.argv and '--public' not in sys.argv:
+    OUTPUT=OUTPUT.replace('</style>',(ROOT/'assets/kpi_inline_preview.css').read_text()+'\n</style>',1)
+    OUTPUT=OUTPUT.replace('</body>','<script>'+(ROOT/'assets/kpi_inline_preview.js').read_text()+'</script></body>',1)
 DASHBOARD_OUTPUT = ROOT / "output" / ("quadchart.public-input.html" if "--public" in sys.argv else "quadchart.html")
 DASHBOARD_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 DASHBOARD_OUTPUT.write_text(OUTPUT, encoding="utf-8")

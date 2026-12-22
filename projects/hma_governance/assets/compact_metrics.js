@@ -41,6 +41,39 @@ function compactMetricSparkline(rows,key,through){
  const last=values.findLastIndex(value=>value!=null);
  return `<svg class="metric-sparkline" viewBox="0 0 144 76" role="img" aria-label="Monthly trend over the last 12 months"><title>Monthly trend through ${fmtMonth(through)}. Gaps indicate missing data.</title><path d="${path}" fill="none" stroke="var(--spark-line,#5f7487)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${6+last*12}" cy="${y(values[last]).toFixed(1)}" r="3" fill="var(--spark-dot,#002c5f)"/>${labels}</svg>`;
 }
+// Presentation only: apply the same selected-month share cutoff to each KPI,
+// never to unit counts, prices, ratios, comparison deltas or trim allocations.
+function belowKpiCutoff(row,modelKeys){
+ if(modelKeys.some(key=>/^(hyundai|genesis)_/i.test(key)))return false;
+ return ['retail_share','search_share','inventory_share'].some(key=>Number.isFinite(row?.[key])&&row[key]<.02);
+}
+function kpiPeerFilter(prefix,breakdown){
+ const hiddenFamilies=new Set(),hiddenModels=new Set();
+ if(prefix!=='brandHero'){
+  for(const [,row] of breakdown){
+   if(!row)continue;
+   const keys=metricRankPeers.breakdownKeys[row.family_key]||[];
+   if(!belowKpiCutoff(row,keys))continue;
+   hiddenFamilies.add(row.family_key);
+   keys.forEach(key=>hiddenModels.add(key));
+  }
+ }
+ return {hiddenFamilies,hiddenModels};
+}
+function kpiCardRow(card){
+ const host=card.closest('.hero-metrics'),top=card.getBoundingClientRect().top;
+ return [...host.children].filter(peer=>Math.abs(peer.getBoundingClientRect().top-top)<=1);
+}
+function setKpiList(details,showAll){
+ const control=details.querySelector('.kpi-list-toggle');
+ if(!control)return;
+ const rows=details.querySelectorAll('tbody tr[data-below-cutoff]');
+ for(const row of rows)row.hidden=!showAll;
+ control.setAttribute('aria-pressed',String(showAll));
+ control.textContent=showAll?'Apply 2% cutoff':'Show all ('+details.querySelector('tbody').rows.length+')';
+ const empty=details.querySelector('.kpi-filter-empty');
+ if(empty)empty.hidden=showAll;
+}
 function addKpiBreakdown(card,label,entries){
  const metric=card.querySelector('.hero-value');
  const details=document.createElement('details'),summary=document.createElement('summary'),table=document.createElement('table');
@@ -60,8 +93,9 @@ function addKpiBreakdown(card,label,entries){
   const sort=document.createElement('button');sort.type='button';sort.className='kpi-sort';sort.dataset.column=index;sort.dataset.label=title;sort.textContent=title;cell.append(sort);heading.append(cell);
  }
  if(!entries.length){const cell=body.insertRow().insertCell();cell.colSpan=5;cell.textContent='No comparable vehicle data';}
- for(const [name,value,mom,yoy,cytd] of entries){
+ for(const [name,value,mom,yoy,cytd,belowCutoff] of entries){
   const item=body.insertRow(),term=document.createElement('th');
+  if(belowCutoff)item.dataset.belowCutoff='true';
   term.scope='row';term.textContent=name;item.append(term);
   item.insertCell().textContent=value;
   for(const change of [mom,yoy,cytd||{text:'n/a',direction:''}]){
@@ -69,11 +103,31 @@ function addKpiBreakdown(card,label,entries){
   }
  }
  details.append(summary,table);card.append(details);
+ if(body.querySelector('[data-below-cutoff]')){
+  const control=document.createElement('button');
+  control.type='button';control.className='kpi-list-toggle';
+  control.title='Hide competitors below 2% in any reported retail, search or inventory share. Hyundai and Genesis are always included.';
+  control.onclick=()=>{
+   const showAll=control.getAttribute('aria-pressed')!=='true';
+   for(const peer of kpiCardRow(card)){
+    const list=peer.querySelector('.kpi-breakdown');
+    if(list?.open)setKpiList(list,showAll);
+   }
+  };
+  summary.after(control);
+  if(!body.querySelector('tr:not([data-below-cutoff])')){
+   const empty=document.createElement('p');empty.className='kpi-filter-empty';
+   empty.textContent='No vehicles meet the 2% cutoff.';details.append(empty);
+  }
+  setKpiList(details,false);
+ }
 }
 function setKpiRowOpen(card,open){
- const host=card.closest('.hero-metrics'),top=card.getBoundingClientRect().top;
- for(const peer of host.children){if(Math.abs(peer.getBoundingClientRect().top-top)>1)continue;
-  const details=peer.querySelector('.kpi-breakdown');if(details){details.open=open;peer.querySelector('.kpi-value-toggle')?.setAttribute('aria-expanded',String(open));}
+ for(const peer of kpiCardRow(card)){
+  const details=peer.querySelector('.kpi-breakdown');if(details){
+   if(open)setKpiList(details,false);
+   details.open=open;peer.querySelector('.kpi-value-toggle')?.setAttribute('aria-expanded',String(open));
+  }
   for(const button of peer.querySelectorAll('.trim-band-toggle')){button.setAttribute('aria-expanded',String(open));$(button.getAttribute('aria-controls')).hidden=!open;}
   peer.querySelector('.trim-all-toggle')?.setAttribute('aria-expanded',String(open));
  }
@@ -119,15 +173,15 @@ function renderCompactMetrics(prefix,rows){
   const formatted=value==null?'n/a':type==='share'?(value*100).toFixed(1)+'%':type==='ratio'?value.toFixed(2)+'×':value.toLocaleString('en-US',{maximumFractionDigits:0});
   return `<article class="hero-metric${value==null?' metric-unavailable':''}" data-has-data="${value!=null}"><span class="metric-label">${label}</span><span class="metric-source">${compactMetricSource(source,compactMetricThrough(rows,key,month))}</span><div class="metric-body"><div><strong class="hero-value" id="${id}">${formatted}</strong><div class="metric-comparison"><span>M/M <span class="${p.direction}">${p.text}</span></span><span>Y/Y <span class="${y.direction}">${y.text}</span></span></div></div>${compactMetricSparkline(rows,key,month)}</div></article>`;
  }).join('');
- const breakdown=kpiBreakdownRows(prefix,month);
+ const breakdown=kpiBreakdownRows(prefix,month),filter=kpiPeerFilter(prefix,breakdown);
  compactMetricDefinitions(prefix).forEach(([label,source,key,type,id])=>{
   const entries=breakdown.map(([name,row,prior,year,history])=>{
    const value=compactMetricValue(row,key);
-   return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type),kpiCytdComparison(history,key,type,month)];
+   return [name,value==null?'n/a':type==='share'?pct(value):type==='ratio'?value.toFixed(2)+'×':Math.round(value).toLocaleString('en-US'),compactMetricChange(value,compactMetricValue(prior,key),type),compactMetricChange(value,compactMetricValue(year,key),type),kpiCytdComparison(history,key,type,month),filter.hiddenFamilies.has(row?.family_key)];
   });
   addKpiBreakdown($(id).closest('.hero-metric'),label,entries);
  });
- if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix);
+ if(typeof renderSupplementalMetrics==='function')renderSupplementalMetrics(host,prefix,filter.hiddenModels);
  let band=$(prefix+'Ratios');if(!band){band=document.createElement('section');band.id=prefix+'Ratios';band.className='hero-metrics ratio-band';band.setAttribute('aria-label','Monthly demand and conversion ratios');}
  host.parentElement.querySelector('.insight-strip').insertAdjacentElement('afterend',band);
  band.replaceChildren(...host.querySelectorAll('.ratio-metric'));
