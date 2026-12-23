@@ -1,15 +1,11 @@
+.metric-discrepancy {margin:0 0 8px;padding-left:8px;border-left:2px solid currentColor;color:#875000;font-size:12px;line-height:1.45;white-space:normal}
+body[data-dashboard-theme="dark"] .metric-discrepancy {color:#ffd28b}
 .source-lanes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0 18px}
 .source-lanes > div {position:relative;background:var(--bg);color:var(--muted);padding:10px 12px;line-height:1.45}
 .source-lanes > div::after {content:"↓";position:absolute;top:100%;left:50%;line-height:18px;color:var(--navy)}
 .source-lanes strong {display:block;color:var(--navy);margin-bottom:4px}
 .source-flow li,.source-lanes > div,.source-provenance code {overflow-wrap:anywhere;white-space:normal}
 .source-flow code {font-size: .93em}
-#marketviewReports {grid-column:1/-1;min-width:0;color:var(--muted);font-size:12px}
-#marketviewReports summary {color:var(--navy);font-weight:600;cursor:pointer;width:fit-content;padding:3px 0}
-#marketviewReports table {border-collapse:collapse;width:min(100%,420px);font-variant-numeric:tabular-nums;margin:6px 0}
-#marketviewReports :is(td,th) {border-bottom:1px solid var(--line);text-align:right;padding:4px 8px}
-#marketviewReports :is(td,th):first-child {text-align:left}
-#marketviewReports tbody tr:first-child {color:var(--ink);font-weight:600}
 body.hma-dashboard.is-mtd .hero-metrics > .hero-metric .metric-body {min-height:34px;grid-template-columns:1fr}
 body.hma-dashboard.is-mtd .hero-metric.metric-unavailable {background:#e1e4e7;color:#626973;filter:grayscale(1)}
 body.hma-dashboard.is-mtd[data-dashboard-theme="dark"] .hero-metric.metric-unavailable {background:#32363b;color:#a6acb4}

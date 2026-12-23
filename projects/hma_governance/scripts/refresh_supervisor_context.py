@@ -22,20 +22,41 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GOVERNANCE_ROOT = ROOT.parent
-DATA_PATH = ROOT / "data" / "processed" / "quadchart.json"
+INSTRUCTIONS_ROOT = ROOT / "instructions"
+DATA_PATH = ROOT.parent / "shared" / "data" / "governed" / "quadchart.json"
 COMP_CONTEXT_PATH = ROOT / "data" / "processed" / "comp_context.json"
+MACRO_CONTEXT_PATH = ROOT / "data" / "processed" / "macro_context.json"
 OUTPUT_PATH = ROOT / "data" / "processed" / "supervisor_context.json"
 AUDIT_PATH = ROOT / "data" / "processed" / "supervisor_audit.json"
-PROMPT_PATH = ROOT / "prompts" / "supervisor_investigation.md"
-CONFIG_PATH = GOVERNANCE_ROOT / "config" / "databricks_agents.json"
-COMPARISON = "prior3ma"
-MODE = "special"
+PROMPT_PATH = INSTRUCTIONS_ROOT / "agents" / "databricks_supervisor.md"
+EDITOR_PROMPT_PATH = INSTRUCTIONS_ROOT / "agents" / "executive_headline_editor.md"
+CONFIG_PATH = INSTRUCTIONS_ROOT / "configuration" / "databricks_agent_registry.md"
+RUNTIME_PATH = INSTRUCTIONS_ROOT / "configuration" / "databricks_supervisor.md"
+EDITOR_RUNTIME_PATH = INSTRUCTIONS_ROOT / "configuration" / "executive_headline_editor.md"
+REPORT_STATE_PATH = INSTRUCTIONS_ROOT / "configuration" / "report_state.md"
+EVALUATOR_PATH = INSTRUCTIONS_ROOT / "evaluators" / "databricks_supervisor.md"
+EDITOR_EVALUATOR_PATH = INSTRUCTIONS_ROOT / "evaluators" / "executive_headline_editor.md"
+SHARED_CONTEXT_PATH = INSTRUCTIONS_ROOT / "context" / "narrative_metric_semantics.md"
+DATA_GOVERNANCE_PATH = INSTRUCTIONS_ROOT / "context" / "data_governance.md"
 
-# Import the canonical fact-pack builder rather than reproducing any dashboard
-# calculation in the supervisor adapter.
 sys.path.insert(0, str(ROOT / "scripts"))
-from refresh_insights import build_pack  # noqa: E402
+from instruction_loader import load_markdown, load_markdown_json  # noqa: E402
+from narrative_formatting import ensure_signed_changes  # noqa: E402
+from refresh_insights import closed_input  # noqa: E402
+
+RUNTIME_CONFIG = load_markdown_json(RUNTIME_PATH)
+EDITOR_RUNTIME_CONFIG = load_markdown_json(EDITOR_RUNTIME_PATH)
+REPORT_STATE = load_markdown_json(REPORT_STATE_PATH)
+EVALUATOR = load_markdown_json(EVALUATOR_PATH)
+EDITOR_EVALUATOR = load_markdown_json(EDITOR_EVALUATOR_PATH)
+COMPARISON = str(REPORT_STATE["comparison_type"])
+MODE = str(REPORT_STATE["segment_mode"])
+INCOMPLETE_SYNTHESIS = re.compile(
+    r"\b(?:will show|will reveal|will compare|will surface|will query|analysis initiated|"
+    r"investigation in progress|performance review|initiated across|requires? additional data retrieval|"
+    r"performance investigated|analysis covered|analysis spans|performance variance will indicate)\b",
+    re.IGNORECASE,
+)
 
 
 def utc_now() -> str:
@@ -54,49 +75,60 @@ def databricks_cli() -> str:
     raise RuntimeError("Authenticated Databricks CLI proxy was not found.")
 
 
-def compact_pack(pack: dict[str, Any], allowed_agents: list[str]) -> dict[str, Any]:
-    """Remove internal table identifiers before sending the governed observations."""
-    facts = []
-    for item in pack["facts"]:
-        if not item.get("eligible_for_headline"):
-            continue
-        facts.append({
-            "fact_id": item["fact_id"],
-            "metric_key": item["metric_key"],
-            "display_value": item["display_value"],
-            "direction": item.get("direction"),
-            "parity_relation": item.get("parity_relation"),
-            "benchmark_relation": item.get("benchmark_relation"),
-            "source_owner": item.get("source_owner"),
-            "role": item.get("role"),
-        })
-    events = [{
-        "event_id": item["event_id"],
-        "event_date": item["event_date"],
-        "headline": item["headline"],
-        "outlet": item["outlet"],
-        "models": item["models"],
-        "context_hypothesis": item["context_hypothesis"],
-        "url": item["url"],
-    } for item in pack.get("release_events", [])]
-    snapshot = dict(pack["snapshot"])
-    selection_key = "|".join((
-        snapshot["target_model"], snapshot["selected_month"], COMPARISON, MODE,
-    ))
+def build_investigation_brief(observation: dict[str, Any]) -> dict[str, Any]:
+    """Make a direct analytical request without supplying calculated metrics."""
+    snapshot = observation["snapshot"]
+    if snapshot["comparison_type"] == "mtd":
+        return {
+            "request": (
+                f"Investigate {snapshot['target_model']} in {snapshot['market_scope']}. "
+                f"Use the national MarketView units_mtd snapshot through {snapshot['through']} "
+                "(never sum reports), Google AdOps from the start of the month through that same day, "
+                f"and CloudTheory average inventory through {snapshot['inventory_through']}. "
+                "This is an open month: compare current shares, never against completed months. "
+                "Lead with the most interesting commercial tension or opportunity, not a recital of KPIs. "
+                "Use your findings. For the target, put each share label directly before its value "
+                "(retail share, search share, inventory share; one decimal percent). "
+                "Explain what might connect the signals without overstating causality. "
+                "Connect relevant product or competitor context to a plausible hypothesis where useful. "
+                "Distinguish interpretation from fact. Avoid boilerplate, prescriptions, inferred conversion rates, "
+                "regional claims, incentives, forecasts or unsupported causes. Write a natural headline of "
+                "at most 15 words, one supporting sentence and one short implication. Stay under 65 words. "
+                "Return the three requested fields only."
+            ),
+            "model": snapshot["target_model"], "period": snapshot["selected_month"], "comparison": "mtd",
+            "product_release_context": observation["release_events"],
+            "macro_industry_context": observation["macro_industry_events"],
+        }
+    portfolio_scope = (
+        " Analyze Hyundai as an individual brand versus these governed competing brands: " +
+        ", ".join(snapshot["competitive_brands"]) + ". Market scope: " + snapshot["market_scope"] +
+        ". Compute brand shares from summed brand volumes over the complete selected market denominator, never by averaging model shares. " +
+        ("For retail and search, derive TCG from the full union of governed SRS segments containing Hyundai vehicles in dimension_ius_makemodelsegments. Include every vehicle in those segments and exclude make-only search. Inventory uses its independent HMA competitive-market scope. " if snapshot["segment_mode"] == "tcg" else "Total Industry includes all brands, including brands outside the displayed competitive set, and includes make-only search. ") +
+        "Use Google AdOps for search, SRS for retail, and Cloud Theory for inventory. Regional scope is Hyundai regions relative to its national benchmark."
+        if snapshot.get("competitive_brands") else ""
+    )
     return {
-        "schema_version": "hma_supervisor_observation_v1",
-        "selection_key": selection_key,
-        "snapshot": snapshot,
-        "facts": facts,
-        "release_events": events,
-        "allowed_agents": allowed_agents,
-        "metric_authority": "Supplied dashboard facts are authoritative; agent outputs are explanatory context only.",
+        "request": (
+            f"Please investigate {snapshot['target_model']} SEARCH & SALES performance for "
+            f"{snapshot['month_label']} versus {snapshot['comparison_type']}. Query the connected "
+            "DBX agents you judge relevant. Pay particular attention to the displayed trend and the "
+            "relationship between search and retail performance. Incorporate supplied product-release "
+            "and macro context where applicable. Explain what happened, which metrics contributed, why "
+            "it may have happened, and the most important potential implication. Return a completed "
+            "executive synthesis, not a description of the analysis you would perform." + portfolio_scope
+        ),
+        "model": snapshot["target_model"],
+        "period": snapshot["selected_month"],
+        "comparison": snapshot["comparison_type"],
+        "product_release_context": observation.get("release_events", []),
+        "macro_industry_context": observation.get("macro_industry_events", []),
     }
 
 
-def make_prompt(instructions: str, observation: dict[str, Any]) -> str:
-    return instructions.rstrip() + "\n\nOBSERVATION PACK\n" + json.dumps(
-        observation, ensure_ascii=False, separators=(",", ":")
+def make_prompt(instructions: str, brief: dict[str, Any]) -> str:
+    return instructions.rstrip() + "\n\nINVESTIGATION BRIEF\n" + json.dumps(
+        brief, ensure_ascii=False, separators=(",", ":")
     )
 
 
@@ -119,12 +151,18 @@ def oauth_token(profile: str) -> str:
     return str(token)
 
 
-def invoke(workspace_host: str, endpoint: str, profile: str, prompt: str) -> dict[str, Any]:
+def invoke(
+    workspace_host: str,
+    endpoint: str,
+    token: str,
+    prompt: str,
+    runtime_config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    runtime = runtime_config or RUNTIME_CONFIG
     payload = {
         "input": [{"role": "user", "content": prompt}],
         "stream": True,
     }
-    token = oauth_token(profile)
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "text/event-stream",
@@ -136,12 +174,12 @@ def invoke(workspace_host: str, endpoint: str, profile: str, prompt: str) -> dic
         headers=headers,
         method="POST",
     )
-    deadline = time.monotonic() + int(os.getenv("HMA_SUPERVISOR_TIMEOUT_SECONDS", "600"))
+    deadline = time.monotonic() + int(os.getenv("HMA_SUPERVISOR_TIMEOUT_SECONDS", str(runtime["request_timeout_seconds"])))
     deltas: list[str] = []
     completed_text = ""
     response_id = None
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with urllib.request.urlopen(request, timeout=int(runtime["stream_read_timeout_seconds"])) as response:
             for raw_line in response:
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Supervisor request exceeded the configured refresh timeout.")
@@ -171,7 +209,49 @@ def invoke(workspace_host: str, endpoint: str, profile: str, prompt: str) -> dic
     text = "".join(deltas).strip() or completed_text.strip()
     if not text:
         raise RuntimeError("Supervisor stream completed without response text.")
-    return {"output_text": text, "metadata": {"response_id": response_id}}
+    return {
+        "output_text": text,
+        "final_output_text": completed_text.strip(),
+        "metadata": {"response_id": response_id},
+    }
+
+
+def json_repair_prompt(narrative: str) -> str:
+    """Ask the same DBX supervisor to wrap its answer without re-investigating it."""
+    return f"""Reformat the completed executive synthesis below as JSON only. Do not research, recalculate, add evidence, or change any number. Preserve the main conclusion as `headline`, place additive context in `detail`, and keep any future benefit, obstacle, risk, or watchout in `potential_implications`.
+
+Return exactly this shape and no additional fields:
+{{
+  "headline": "one executive headline",
+  "detail": "one additive supporting sentence",
+  "potential_implications": "one concise future benefit, obstacle, risk, or watchout"
+}}
+
+COMPLETED SYNTHESIS
+{narrative}"""
+
+
+def editor_prompt(
+    instructions: str,
+    supervisor_result: dict[str, Any],
+) -> str:
+    payload = {
+        "headline": supervisor_result.get("headline", ""),
+        "detail": supervisor_result.get("detail", ""),
+        "potential_implications": supervisor_result.get("potential_implications", ""),
+    }
+    contract = {
+        "headline": "edited executive headline",
+        "detail": "edited additive supporting sentence",
+        "potential_implications": "one concise future benefit, obstacle, risk, or watchout",
+    }
+    return (
+        instructions.rstrip()
+        + "\n\nRETURN SHAPE\n"
+        + json.dumps(contract, ensure_ascii=False, indent=2)
+        + "\n\nEDITOR INPUT\n"
+        + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    )
 
 
 def response_text(payload: dict[str, Any]) -> str:
@@ -209,148 +289,108 @@ def parse_json_text(text: str) -> dict[str, Any]:
     return parsed
 
 
-def numeric_tokens(value: str) -> set[str]:
-    return set(re.findall(r"(?<![A-Za-z])[-+]?\d+(?:\.\d+)?", value or ""))
-
-
-def numeric_value_supported(value: str, supported: set[str]) -> bool:
-    if value in supported:
-        return True
-    try:
-        target = float(value)
-    except ValueError:
-        return False
-    decimals = len(value.lstrip("+-").split(".", 1)[1]) if "." in value else 0
-    tolerance = 0.5 * (10 ** -decimals) + 1e-9
-    return any(abs(target - float(candidate)) <= tolerance for candidate in supported)
-
-
-def normalize_agent_source(value: str, allowed_agents: list[str]) -> str | None:
-    key = re.sub(r"[^a-z0-9]+", "", value.lower())
-    aliases = {
-        "srssales": "agent_srs_sales-max02",
-        "cloudtheory": "agent_cloudtheory-max02",
-        "coxautomotive": "agent_coxautomotive-max02",
-        "gcom": "agent_gcom-max02",
-        "marketview": "agent_marketview_2.0",
-        "hcom": "agent_hcom",
-        "googleadops": "agent_googleadops",
-    }
-    for alias, canonical in aliases.items():
-        if alias in key and canonical in allowed_agents:
-            return canonical
-    for canonical in allowed_agents:
-        canonical_key = re.sub(r"[^a-z0-9]+", "", canonical.lower().replace("agent", "").replace("max02", ""))
-        if canonical_key and (canonical_key in key or key in canonical_key):
-            return canonical
-    return None
-
-
 def normalize_response(
     candidate: dict[str, Any], observation: dict[str, Any], allowed_agents: list[str]
 ) -> tuple[dict[str, Any], list[str]]:
-    warnings: list[str] = []
+    """Accept the Supervisor's three-field executive synthesis."""
     selection_key = observation["selection_key"]
-    if candidate.get("selection_key") != selection_key:
-        raise ValueError("Supervisor selection_key did not match the request.")
-    allowed_ids = {item["fact_id"] for item in observation["facts"]} | {
-        item["event_id"] for item in observation["release_events"]
-    }
-    allowed_numbers: set[str] = set()
-    for item in observation["facts"]:
-        allowed_numbers |= numeric_tokens(item.get("display_value", ""))
-    for item in observation["release_events"]:
-        allowed_numbers |= numeric_tokens(item.get("headline", ""))
-        allowed_numbers |= numeric_tokens(item.get("context_hypothesis", ""))
-    hypotheses = []
-    seen_claim_ids: set[str] = set()
-    for index, item in enumerate(candidate.get("hypotheses") or []):
-        if not isinstance(item, dict):
-            warnings.append(f"hypothesis {index + 1}: not an object")
-            continue
-        summary = " ".join(str(item.get("summary") or "").split())
-        words = re.findall(r"\b[\w×-]+\b", summary)
-        evidence_ids = list(dict.fromkeys(str(value) for value in item.get("evidence_ids") or []))
-        agent_sources = list(dict.fromkeys(
-            normalized for value in item.get("agent_sources") or []
-            if (normalized := normalize_agent_source(str(value), allowed_agents))
-        ))
-        records = item.get("source_records") or []
-        contextual_numbers = {
-            token
-            for record in records if isinstance(record, dict)
-            for token in numeric_tokens(
-                f"{record.get('title', '')} {record.get('evidence_detail', '')}"
-            )
-        }
-        reason = None
-        if not 18 <= len(words) <= 60:
-            reason = "summary length outside 18–60 words"
-        elif observation["snapshot"]["target_model"].lower() not in summary.lower():
-            reason = "target model is missing"
-        elif not re.search(r"may reflect|may help explain|may have benefited from|may have supported|may have diverted|may have created|is consistent with|coincided with|potentially", summary, re.IGNORECASE):
-            reason = "summary lacks cautious explanatory language"
-        elif len(evidence_ids) < 2 or any(value not in allowed_ids for value in evidence_ids):
-            reason = "invalid evidence IDs"
-        elif not agent_sources:
-            reason = "invalid agent source"
-        elif not records or not all(isinstance(value, dict) and value.get("title") and value.get("locator") for value in records):
-            reason = "missing source records"
-        elif any(not numeric_value_supported(value, allowed_numbers | contextual_numbers) for value in numeric_tokens(summary)):
-            reason = "numeric context is not repeated in a cited source record"
-        if reason:
-            warnings.append(f"hypothesis {index + 1}: {reason}")
-            continue
-        claim_id = re.sub(r"[^a-z0-9]+", "_", str(item.get("claim_id") or f"claim_{index + 1}").lower()).strip("_")
-        if not claim_id or claim_id in seen_claim_ids:
-            claim_id = f"claim_{index + 1}"
-        seen_claim_ids.add(claim_id)
-        hypotheses.append({
-            "claim_id": claim_id,
-            "summary": summary,
-            "support_level": item.get("support_level") if item.get("support_level") in {"possible_contributor", "corroborating", "contradictory"} else "possible_contributor",
-            "confidence": item.get("confidence") if item.get("confidence") in {"low", "medium", "high"} else "low",
-            "evidence_ids": evidence_ids,
-            "agent_sources": agent_sources,
-            "source_records": [{
-                "title": str(record.get("title") or "").strip(),
-                "date": str(record.get("date") or "").strip(),
-                "locator": str(record.get("locator") or "").strip(),
-                "evidence_detail": str(record.get("evidence_detail") or "").strip(),
-            } for record in records[:5]],
-            "numeric_policy": "context_only; governed dashboard metrics remain authoritative",
-        })
-        if len(hypotheses) == 3:
-            break
+    headline = ensure_signed_changes(" ".join(str(candidate.get("headline") or "").split()))
+    if not headline:
+        raise ValueError("Supervisor response did not contain a headline.")
+    detail = ensure_signed_changes(" ".join(str(candidate.get("detail") or "").split()))
+    potential_implications = ensure_signed_changes(
+        " ".join(str(candidate.get("potential_implications") or "").split())
+    )
+    combined = " ".join((headline, detail, potential_implications)).lower()
+    measured = re.search(r"[+\-−]?\d[\d,]*(?:\.\d+)?\s*(?:%|pp\b|percentage points?\b|units?\b|points?\b|×)|[$€£]\s*\d", combined)
+    if not measured or INCOMPLETE_SYNTHESIS.search(combined):
+        raise ValueError("Supervisor returned an incomplete investigation rather than concrete findings.")
     return {
         "selection_key": selection_key,
-        "status": "ok" if hypotheses else "insufficient_data",
-        "hypotheses": hypotheses,
-        "warnings": warnings + [str(value) for value in candidate.get("warnings") or []],
-    }, warnings
+        "status": "ok",
+        "headline": headline,
+        "detail": detail,
+        "potential_implications": potential_implications,
+        "confidence": "supervisor_authority",
+        "agents_used": [],
+        "sources": [],
+        "warnings": [],
+    }, []
+
+
+def normalize_editor_response(
+    candidate: dict[str, Any],
+    observation: dict[str, Any],
+    supervisor_result: dict[str, Any],
+) -> dict[str, Any]:
+    selection_key = observation["selection_key"]
+    fields = ("headline", "detail", "potential_implications")
+    normalized = {field: " ".join(str(candidate.get(field) or "").split()) for field in fields}
+    plain_language_replacements = {
+        "indexed search opportunity": "search interest",
+        "indexed opportunity": "search interest",
+        "full-universe median": "average",
+        "segment median": "average",
+    }
+    for field in fields:
+        for source_text, replacement in plain_language_replacements.items():
+            normalized[field] = re.sub(
+                re.escape(source_text), replacement, normalized[field], flags=re.IGNORECASE
+            )
+        normalized[field] = ensure_signed_changes(normalized[field])
+    for field in fields:
+        requirement = f"require_nonempty_{field}"
+        if EDITOR_EVALUATOR.get(requirement) and not normalized[field]:
+            raise ValueError(f"Editor response did not contain {field}.")
+    # The editor may polish the analysis, but cannot introduce new numbers.
+    def numbers(text):
+        return {float(n.replace(',', '')) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+    original_numbers = numbers(" ".join(str(supervisor_result.get(f, "")) for f in fields))
+    edited_numbers = numbers(" ".join(normalized.values()))
+    if edited_numbers - original_numbers:
+        raise ValueError("Editor introduced numerical claims absent from the supervisor response.")
+    return {
+        **supervisor_result,
+        **normalized,
+        "selection_key": selection_key,
+        "editor_status": "ok",
+    }
 
 
 def public_safe_context(entry: dict[str, Any]) -> dict[str, Any]:
-    """Retain only normalized, cited claims; raw endpoint output stays audit-only."""
+    """Retain the normalized executive synthesis; raw endpoint output stays audit-only."""
     return {
         "selection_key": entry["selection_key"],
         "status": entry["status"],
-        "hypotheses": entry["hypotheses"],
+        "headline": entry.get("headline", ""),
+        "detail": entry.get("detail", ""),
+        "potential_implications": entry.get("potential_implications", ""),
+        "editor_status": entry.get("editor_status", "not_run"),
+        "confidence": entry.get("confidence", "unrated"),
+        "agents_used": entry.get("agents_used", []),
+        "sources": entry.get("sources", []),
         "warnings": entry.get("warnings", []),
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--marketview", action="store_true", help="Investigate the current MTD snapshot separately from closed months.")
     parser.add_argument("--force", action="store_true", help="Ignore an unchanged input hash and query again.")
     parser.add_argument("--offline", action="store_true", help="Write observation/audit metadata without calling Databricks.")
     parser.add_argument("--strict", action="store_true", help="Fail instead of preserving prior context when the endpoint is unavailable.")
-    parser.add_argument("--model", help="Refresh one Hyundai model only (useful for smoke tests).")
-    parser.add_argument("--workers", type=int, default=2, help="Number of concurrent supervisor requests (default: 2).")
+    parser.add_argument("--model", action="append", help="Refresh only the named Hyundai model; repeat for additional models.")
+    parser.add_argument("--exclude-model", help="Refresh every Hyundai model except this one.")
+    parser.add_argument("--workers", type=int, default=int(RUNTIME_CONFIG["default_workers"]), help="Number of concurrent supervisor requests.")
     parser.add_argument("--revalidate-audit", action="store_true", help="Revalidate the latest audited responses without calling Databricks again.")
+    parser.add_argument("--model-comparisons", action="store_true", help="Refresh every model comparison for the latest reporting month.")
     args = parser.parse_args()
+    output_path, audit_path = OUTPUT_PATH, AUDIT_PATH
+    if args.marketview:
+        output_path = OUTPUT_PATH.with_name('marketview_supervisor.json')
+        audit_path = AUDIT_PATH.with_name('marketview_supervisor_audit.json')
 
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    config = load_markdown_json(CONFIG_PATH)
     supervisor = config.get("supervisor") or {}
     endpoint = os.getenv("HMA_SUPERVISOR_ENDPOINT", supervisor.get("serving_endpoint", ""))
     workspace_host = str(config.get("workspace_host") or "")
@@ -361,19 +401,56 @@ def main() -> int:
 
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     comp_context = json.loads(COMP_CONTEXT_PATH.read_text(encoding="utf-8")) if COMP_CONTEXT_PATH.exists() else {"contexts": {}}
-    instructions = PROMPT_PATH.read_text(encoding="utf-8")
+    macro_context = json.loads(MACRO_CONTEXT_PATH.read_text(encoding="utf-8")) if MACRO_CONTEXT_PATH.exists() else {"context": {}}
+    instructions = "\n\n---\n\n".join(
+        load_markdown(path)
+        for path in (DATA_GOVERNANCE_PATH, SHARED_CONTEXT_PATH, REPORT_STATE_PATH, PROMPT_PATH, EVALUATOR_PATH)
+    )
+    editor_instructions = "\n\n---\n\n".join(
+        load_markdown(path)
+        for path in (SHARED_CONTEXT_PATH, EDITOR_PROMPT_PATH, EDITOR_EVALUATOR_PATH)
+    )
     month = data["current_month"]
-    selected_models = [args.model] if args.model else list(data["models"])
-    unknown_models = [model for model in selected_models if model not in data["models"]]
+    if args.model and args.exclude_model:
+        raise ValueError("Use either --model or --exclude-model, not both.")
+    selected_models = list(dict.fromkeys(args.model)) if args.model else [
+        model for model in [*data["models"], "Hyundai"] if model != args.exclude_model
+    ]
+    if args.model_comparisons:
+        selected_models = [model for model in selected_models if model != "Hyundai"]
+    comparisons = ("mom", "yoy", "prior3ma", "cytd") if args.model_comparisons else (COMPARISON,)
+    unknown_models = [model for model in selected_models if model not in [*data["models"], "Hyundai"]]
     if unknown_models:
         raise ValueError(f"Unknown model: {', '.join(unknown_models)}")
-    observations = [
-        compact_pack(build_pack(data, comp_context, model, month, "momentum", COMPARISON, MODE), allowed_agents)
-        for model in selected_models
-    ]
-    signature = canonical_hash({"observations": observations, "instructions": instructions, "endpoint": endpoint})
-    existing = json.loads(OUTPUT_PATH.read_text(encoding="utf-8")) if OUTPUT_PATH.exists() else {}
-    previous_audit = json.loads(AUDIT_PATH.read_text(encoding="utf-8")) if AUDIT_PATH.exists() else {"requests": []}
+    if args.marketview:
+        from marketview_narrative import investigation_inputs
+        overlay = json.loads((output_path.parent / 'marketview_mtd.json').read_text())
+        data['generated_at'] = overlay['info']['refreshed']
+        observations = [p for p in investigation_inputs(overlay, comp_context, macro_context)
+                        if p['snapshot']['target_model'] in selected_models]
+    else:
+        observations = [
+            closed_input(data, comp_context, model, month, comparison, scope, macro_context)
+            for model in selected_models
+            for comparison in comparisons
+            for scope in (("all",) if model == "Hyundai" else (("standard",) if args.model_comparisons else (MODE,)))
+        ]
+    briefs = [build_investigation_brief(observation) for observation in observations]
+    signature = canonical_hash({
+        "data_generated_at": data.get("generated_at"),
+        "briefs": briefs,
+        "instructions": instructions,
+        "editor_instructions": editor_instructions,
+        "endpoint": endpoint,
+        "runtime": RUNTIME_CONFIG,
+        "report_state": REPORT_STATE,
+        "evaluator": EVALUATOR,
+        "agent_registry": config,
+    })
+    existing = json.loads(output_path.read_text(encoding="utf-8")) if output_path.exists() else {}
+    previous_audit = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {"requests": []}
+    if args.marketview and existing.get('data_generated_at') != data['generated_at']:
+        existing = {}
     audited_candidates = {
         item["selection_key"]: item["candidate"]
         for item in previous_audit.get("requests", [])
@@ -382,12 +459,13 @@ def main() -> int:
     existing_contexts = existing.get("contexts") or {}
     has_validated_context = all(
         existing_contexts.get(observation["selection_key"], {}).get("status") in {"ok", "stale"}
-        and existing_contexts.get(observation["selection_key"], {}).get("hypotheses")
+        and existing_contexts.get(observation["selection_key"], {}).get("headline")
         for observation in observations
     )
     if not args.force and existing.get("input_hash") == signature and has_validated_context:
-        print(json.dumps({"status": "cached", "contexts": len(existing["contexts"]), "output": str(OUTPUT_PATH)}, indent=2))
+        print(json.dumps({"status": "cached", "contexts": len(existing["contexts"]), "output": str(output_path)}, indent=2))
         return 0
+
 
     audit: dict[str, Any] = {
         "schema_version": "hma_supervisor_audit_v1",
@@ -398,15 +476,28 @@ def main() -> int:
         "input_hash": signature,
         "requests": [],
     }
-    contexts: dict[str, Any] = dict(existing.get("contexts") or {})
+    active_keys = {observation["selection_key"] for observation in observations}
+    existing_values = existing.get("contexts") or {}
+    contexts: dict[str, Any] = dict(existing_values) if args.model or args.exclude_model or args.model_comparisons else {
+        key: value for key, value in existing_values.items() if key in active_keys
+    }
     errors: list[str] = []
+    shared_token = "" if args.offline or args.revalidate_audit else oauth_token(profile)
 
-    def process_observation(observation: dict[str, Any]) -> tuple[str, dict[str, Any], dict[str, Any], str | None]:
+    def process_observation(
+        observation: dict[str, Any], brief: dict[str, Any]
+    ) -> tuple[str, dict[str, Any], dict[str, Any], str | None]:
         key = observation["selection_key"]
-        request_record = {"selection_key": key, "request_hash": canonical_hash(observation), "status": "pending"}
+        supervisor_prompt = make_prompt(instructions, brief)
+        request_record = {
+            "selection_key": key,
+            "brief_hash": canonical_hash(brief),
+            "supervisor_prompt_bytes": len(supervisor_prompt.encode("utf-8")),
+            "status": "pending",
+        }
         if args.offline:
             request_record["status"] = "offline"
-            entry = {"selection_key": key, "status": "offline", "hypotheses": [], "warnings": ["Supervisor invocation skipped in offline mode."]}
+            entry = {"selection_key": key, "status": "offline", "headline": "", "detail": "", "warnings": ["Supervisor invocation skipped in offline mode."]}
             return key, entry, request_record, None
         try:
             if args.revalidate_audit:
@@ -416,14 +507,68 @@ def main() -> int:
                 request_record["response_hash"] = canonical_hash(candidate)
                 request_record["revalidated_from_audit"] = True
             else:
-                raw = invoke(workspace_host, endpoint, profile, make_prompt(instructions, observation))
+                supervisor_started = time.monotonic()
+                raw = invoke(workspace_host, endpoint, shared_token, supervisor_prompt)
+                request_record["supervisor_elapsed_seconds"] = round(time.monotonic() - supervisor_started, 3)
                 request_record["response_hash"] = canonical_hash(raw)
                 request_record["trace_id"] = (raw.get("metadata") or {}).get("trace_id")
-                candidate = parse_json_text(response_text(raw))
+                raw_text = response_text(raw)
+                request_record["raw_supervisor_text"] = raw_text
+                try:
+                    candidate = parse_json_text(raw_text)
+                except (ValueError, json.JSONDecodeError):
+                    repaired = invoke(
+                        workspace_host,
+                        endpoint,
+                        shared_token,
+                        json_repair_prompt(raw_text),
+                    )
+                    request_record["json_repaired"] = True
+                    request_record["repair_response_hash"] = canonical_hash(repaired)
+                    candidate = parse_json_text(response_text(repaired))
             request_record["candidate"] = candidate
-            normalized, validation_warnings = normalize_response(candidate, observation, allowed_agents)
+            try:
+                normalized, validation_warnings = normalize_response(candidate, observation, allowed_agents)
+            except ValueError as validation_error:
+                if args.revalidate_audit:
+                    raise
+                request_record["rejected_candidate"] = candidate
+                request_record["validation_retry_reason"] = str(validation_error)
+                retried = invoke(workspace_host, endpoint, shared_token, supervisor_prompt +
+                    "\n\nYour previous response was rejected: " + str(validation_error) +
+                    ". Return completed findings with measured evidence, explanation, and implication. "
+                    "Use your connected sources for metrics. Do not return a progress report.")
+                candidate = parse_json_text(response_text(retried))
+                request_record["candidate"] = candidate
+                normalized, validation_warnings = normalize_response(candidate, observation, allowed_agents)
+            request_record["supervisor_normalized"] = normalized
+            try:
+                final_editor_prompt = editor_prompt(editor_instructions, normalized)
+                request_record["editor_prompt_bytes"] = len(final_editor_prompt.encode("utf-8"))
+                editor_started = time.monotonic()
+                edited_raw = invoke(
+                    workspace_host,
+                    endpoint,
+                    shared_token,
+                    final_editor_prompt,
+                    EDITOR_RUNTIME_CONFIG,
+                )
+                request_record["editor_elapsed_seconds"] = round(time.monotonic() - editor_started, 3)
+                request_record["editor_response_hash"] = canonical_hash(edited_raw)
+                editor_candidate = parse_json_text(response_text(edited_raw))
+                request_record["editor_candidate"] = editor_candidate
+                normalized = normalize_editor_response(editor_candidate, observation, normalized)
+                request_record["editor_status"] = "ok"
+            except Exception as editor_error:
+                normalized = {**normalized, "editor_status": "failed"}
+                request_record["editor_status"] = "failed"
+                request_record["editor_error"] = str(editor_error)
+                normalized["warnings"] = [
+                    *normalized.get("warnings", []),
+                    "Final editorial pass failed; retained the original DBX supervisor response.",
+                ]
             request_record["status"] = normalized["status"]
-            request_record["accepted_claim_ids"] = [item["claim_id"] for item in normalized["hypotheses"]]
+            request_record["headline_accepted"] = True
             request_record["validation_warnings"] = validation_warnings
             return key, public_safe_context(normalized), request_record, None
         except Exception as error:
@@ -431,17 +576,30 @@ def main() -> int:
             request_record["status"] = "error"
             request_record["error"] = message
             previous = (existing.get("contexts") or {}).get(key)
-            if previous and previous.get("hypotheses"):
+            previous_text = " ".join((
+                str((previous or {}).get("headline") or ""),
+                str((previous or {}).get("detail") or ""),
+                str((previous or {}).get("potential_implications") or ""),
+            )).lower()
+            previous_is_substantive = bool(re.search(r"\d", previous_text)) and not bool(
+                INCOMPLETE_SYNTHESIS.search(previous_text)
+            )
+            if previous and previous.get("headline") and previous_is_substantive:
                 entry = {**previous, "status": "stale", "warnings": [*previous.get("warnings", []), "Latest supervisor refresh failed; retained prior validated context."]}
             else:
-                entry = {"selection_key": key, "status": "unavailable", "hypotheses": [], "warnings": ["Supervisor context unavailable; dashboard metrics and fallback insight remain active."]}
+                entry = {"selection_key": key, "status": "unavailable", "headline": "", "detail": "", "warnings": ["Supervisor context unavailable; dashboard metrics and fallback insight remain active."]}
             return key, entry, request_record, f"{key}: {message}"
 
     workers = max(1, min(args.workers, len(observations)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(process_observation, observation) for observation in observations]
+        futures = [
+            pool.submit(process_observation, observation, brief)
+            for observation, brief in zip(observations, briefs)
+        ]
         for future in as_completed(futures):
             key, entry, request_record, error = future.result()
+            if args.marketview:
+                print(key, entry['status'], entry.get('editor_status'), flush=True)
             contexts[key] = entry
             audit["requests"].append(request_record)
             if error:
@@ -453,21 +611,21 @@ def main() -> int:
         "generated_at": utc_now(),
         "data_generated_at": data.get("generated_at"),
         "input_hash": signature,
-        "endpoint_role": "explanatory_context_only",
+        "endpoint_role": RUNTIME_CONFIG["endpoint_role"],
         "metric_authority": "direct_notebook_table_exports",
         "invocation_mode": "offline" if args.offline else "audit_revalidation" if args.revalidate_audit else "live",
         "contexts": contexts,
     }
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    AUDIT_PATH.write_text(json.dumps(audit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    audit_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "status": "generated" if not errors else "generated_with_fallbacks",
         "contexts": len(contexts),
-        "validated_claims": sum(len(value.get("hypotheses", [])) for value in contexts.values()),
+        "validated_headlines": sum(bool(value.get("headline")) for value in contexts.values()),
         "errors": errors,
-        "output": str(OUTPUT_PATH),
-        "audit": str(AUDIT_PATH),
+        "output": str(output_path),
+        "audit": str(audit_path),
     }, indent=2))
     return 1 if args.strict and errors else 0
 

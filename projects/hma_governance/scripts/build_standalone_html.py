@@ -26,7 +26,7 @@ if mtd:
     import hashlib
     if hashlib.sha256(GOVERNED_DATA_PATH.read_bytes()).hexdigest() != mtd['base_hash']:
         raise ValueError('Revalidate the MarketView overlay against the new governed baseline')
-    source_payload['mtd'] = dict(mtd['info'], reports=mtd['reports'])
+    source_payload['mtd'] = mtd['info']
     source_payload['monthly'].extend(mtd['monthly'])
     source_payload['competitor_monthly'].extend(mtd['families'])
     brand_payload['rows'].extend(mtd['brands'])
@@ -63,6 +63,12 @@ from demand_seeker_reference import read_reference
 demand_seeker_script = "const DEMAND_REFERENCE=" + json.dumps(read_reference()) + ";\nconst DEMAND_SEEKER=" + json.dumps(demand_snapshots).replace("</", "<\\/") + ";\n" + (ROOT / "assets/demand_seeker.js").read_text()
 MACRO_CONTEXT = (MACRO_CONTEXT_PATH.read_text(encoding="utf-8") if MACRO_CONTEXT_PATH.exists() else json.dumps({"context": {}})).replace("</", "<\\/")
 insight_payload = json.loads(INSIGHTS_PATH.read_text(encoding="utf-8")) if INSIGHTS_PATH.exists() else {"insights": {}}
+if mtd:
+    from marketview_narrative import published_readouts
+    reviewed_path = INSIGHTS_PATH.with_name('marketview_supervisor.json')
+    if reviewed_path.exists():
+        reviewed = json.loads(reviewed_path.read_text())
+        insight_payload['insights'].update(published_readouts(mtd, reviewed))
 INSIGHTS = json.dumps({
     "schema_version": insight_payload.get("schema_version"),
     "generated_at": insight_payload.get("generated_at"),
@@ -234,7 +240,7 @@ const NEWS_CONTEXT=__NEWS_CONTEXT__;
 const BRAND_MARKET=__BRAND_MARKET__;
 const MACRO_CONTEXT=__MACRO_CONTEXT__;
 const INSIGHT_CACHE=__INSIGHTS__;
-Object.entries(INSIGHT_CACHE.insights||{}).forEach(([key,value])=>{if(key.endsWith('|special')){const standardKey=key.slice(0,-7)+'standard';if(!INSIGHT_CACHE.insights[standardKey])INSIGHT_CACHE.insights[standardKey]=value}});
+Object.entries(INSIGHT_CACHE.insights||{}).forEach(([key,value])=>{if(!key.includes('|mtd|')&&key.endsWith('|special')){const standardKey=key.slice(0,-7)+'standard';if(!INSIGHT_CACHE.insights[standardKey])INSIGHT_CACHE.insights[standardKey]=value}});
 const EXPORT_FONTS={headMedium:'__FONT_HEAD_MEDIUM__',headBold:'__FONT_HEAD_BOLD__',textRegular:'__FONT_TEXT_REGULAR__',textMedium:'__FONT_TEXT_MEDIUM__'};
 const models=DATA.models,months=[...new Set(DATA.monthly.map(d=>d.month))],families=DATA.competitor_monthly,regional=DATA.regional_monthly||[];
 const standardRegionalRetail=new Map(regional.filter(d=>d.segment_mode==='standard').map(d=>[d.model+'|'+d.month+'|'+d.region_cd,d]));regional.forEach(d=>{const standard=standardRegionalRetail.get(d.model+'|'+d.month+'|'+d.region_cd);if(standard){d.retail_units=standard.retail_units;d.segment_retail_units=standard.segment_retail_units;d.retail_share=standard.retail_share}});

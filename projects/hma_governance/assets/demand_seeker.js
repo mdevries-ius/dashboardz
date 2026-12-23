@@ -41,8 +41,8 @@ function renderSeeker(analysis){
  overlay.disabled=!brandView;overlay.title=brandView?'Compare an OEM across the same regions.':'Competitor-by-region model observations are not available in this extract; OEM overlays are available in Brand view.';
  if(overlay.value){const name=overlay.value;for(const region of regions.filter(r=>filter.value==='all'||filter.value===r.region_cd))geo.push({name:name.replaceAll('_',' ')+' · '+region.region,b:brandPointAt(name,region.region_cd),history:brandMarketRows(name,region.region_cd),color:'#efaaaa',overlay:true,inventoryUnavailable:norm(name)==='tesla'&&brandPointAt(name,'NTL')?.inventory_units<=1});}
  const benchmark=brandView?brandPointAt('Hyundai','NTL'):filter.value==='dma'?fromDeck(snapshot.national[0]):current;
- const nationalPositions=national.map(point=>({...point,position:seekerPosition(point,'national',yKey,null,candidates)}));
- const geoPositions=geo.map(point=>({...point,position:seekerPosition(point,'geo',yKey,benchmark,[],state[analysis+'MatchAxes'])}));
+ const nationalPositions=national.map(point=>({...point,position:seekerPosition(point,'national',yKey)}));
+ const geoPositions=geo.map(point=>({...point,position:seekerPosition(point,'geo',yKey,benchmark,state[analysis+'MatchAxes'])}));
  $s('demandNationalTitle').textContent=brandView?'OEMs by Nation':'National '+(target?.segment||snapshot?.retail_segment||model);
  $s('demandGeoTitle').textContent=(brandView?'Hyundai':model)+(filter.value==='dma'?' by DMA':' by region');$s('demandPeriod').textContent=periodLabel();
  $s('demandBenchmark').textContent=benchmark?'National average | SOM '+pct(benchmark.retail_share)+' · '+(supply?'SOI '+pct(benchmark.inventory_share):'SOS '+pct(benchmark.search_share)+' · Inventory share '+pct(benchmark.inventory_share)):'';
@@ -58,22 +58,28 @@ function renderSeeker(analysis){
   $s('demandBenchmark').textContent='Regional retail is not available in MarketView.';
  }
 }
-function seekerPosition(point,kind,yKey,benchmark,peers,matchAxes=false){
- const supply=yKey==='inventory_share',valid=row=>Number.isFinite(row?.retail_share)&&Number.isFinite(row?.[yKey]);
- if(!valid(point.b)||(supply&&point.inventoryUnavailable))return null;
- const median=values=>{const sorted=values.sort((a,b)=>a-b),n=sorted.length;return n?((sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2):null;};
- const universe=peers.filter(peer=>valid(peer.b)&&!(supply&&peer.inventoryUnavailable));
- const x=kind==='geo'?benchmark?.retail_share:median(universe.map(peer=>peer.b.retail_share)),y=kind==='geo'?benchmark?.[yKey]:median(universe.map(peer=>peer.b[yKey]));
- if(!Number.isFinite(x)||!Number.isFinite(y))return null;
- const right=point.b.retail_share>=x,top=point.b[yKey]>=y;
+function seekerPosition(point,kind,yKey,benchmark,matchAxes=false){
+ const supply=yKey==='inventory_share',x=point.b?.retail_share,y=point.b?.[yKey];
+ if(!Number.isFinite(x)||!Number.isFinite(y)||(supply&&point.inventoryUnavailable))return null;
+ if(kind==='national'){
+  const measure=supply?'Inventory':'Search',difference=y-x;
+  const relation=difference===0?'At parity':difference>0?'Above parity':'Below parity';
+  const label=difference===0?'At parity':(supply?'Supply':'Demand')+(difference>0?' surplus':' deficit');
+  const detail=difference===0?measure+' share matches retail share.':supply?
+   (difference>0?'A supply-chain bottleneck, a mismatch in available trims or a pricing issue could be slowing sales.':'Supply or production constraints may be limiting stock, or sales may be outpacing deliveries.'):
+   (difference>0?'Interest may not be turning into sales, or a marquee product may be drawing outsized attention.':'Low awareness or limited traffic could explain the gap, or shoppers may be converting unusually well.');
+  return {label,detail,basis:relation+' · '+measure+' share vs. retail share.'};
+ }
+ const bx=benchmark?.retail_share,by=benchmark?.[yKey];
+ if(!Number.isFinite(bx)||!Number.isFinite(by))return null;
+ const right=x>=bx,top=y>=by;
  let label,detail='';
  if(top&&right)label='Balanced High Performer';
  else if(!top&&!right)label='Balanced Low Performer';
  else if(top){label=supply?'Supply surplus':'Demand Surplus';detail=supply?'Potential conversion bottleneck; price or incentive weakness.':'Potential supply / pricing issue.';}
  else{label=supply?'Supply deficit':'Demand deficit';detail=supply?'Potential supply chain bottleneck or overheated price / incentive.':'Potential traffic bottleneck and/or overheated conversion.';}
- const above=(kind==='national'||matchAxes)&&point.b[yKey]>point.b.retail_share+1e-9;
- const parity=above?(supply?'Above parity: Supply surplus, potential conversion bottleneck; price or incentive weakness.':'Above parity: Demand surplus, potential conversion bottleneck or marquee product.'):'';
- return {label,detail,parity,quadrant:(top?'Top':'Bottom')+' '+(right?'Right':'Left'),basis:kind==='geo'?'Quadrants vs national averages.':'Quadrants vs full-peer-set median shares.'};
+ const parity=matchAxes&&y>x+1e-9?(supply?'Above parity: Supply surplus, potential conversion bottleneck; price or incentive weakness.':'Above parity: Demand surplus, potential conversion bottleneck or marquee product.'):'';
+ return {label,detail,parity,quadrant:(top?'Top':'Bottom')+' '+(right?'Right':'Left'),basis:'Quadrants vs national averages.'};
 }
 function seekerOemColor(name){const palette={hyundai:'#002060',toyota:'#c78c37',ford:'#4388d6',chevrolet:'#d4b448',honda:'#00aad2',kia:'#c73e46',nissan:'#ad6dcd',tesla:'#dd6666',mercedes_benz:'#8396b5',bmw:'#6484df',ram:'#c67b54',gmc:'#a86262',jeep:'#9b9b50',lexus:'#aa7fb0',subaru:'#60a381'};let hash=0;for(const ch of norm(name))hash=(hash*31+ch.charCodeAt(0))>>>0;return palette[norm(name)]||'hsl('+(hash%360)+' 55% 58%)';}
 function demandPriorPoint(point,yKey='search_share'){
@@ -231,7 +237,7 @@ function renderDemandHover(tip,point){
  const shares=document.createElement('div');shares.className='demand-tip-sub';shares.textContent='Plotted shares · SOM '+pct(point.b.retail_share)+' · SOS '+pct(point.b.search_share)+' · Inventory '+(point.inventoryUnavailable?'n/a':pct(point.b.inventory_share));
  const note=document.createElement('div');note.className='demand-tip-note';note.textContent=isMtd()?'Reported MTD · no full-month comparisons.':'Changes in percentage points · CYTD vs prior-year CYTD.';
  const header=document.createElement('div');header.className='demand-tip-header';header.append(heading);
- const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=position.label;badge.title=position.quadrant+' · '+position.basis;header.append(badge);}
+ const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=position.label;badge.title=position.quadrant?position.quadrant+' · '+position.basis:position.basis;header.append(badge);}
  tip.replaceChildren(header);
  if(position?.detail){const detail=document.createElement('div');detail.className='demand-position-detail';detail.textContent=position.detail;tip.append(detail);}
  if(position?.parity){const parity=document.createElement('div');parity.className='demand-parity-note';parity.textContent=position.parity;tip.append(parity);}

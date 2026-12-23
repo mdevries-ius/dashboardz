@@ -15,7 +15,7 @@ function syncDashboardSection(){
  const controls=document.querySelector(state.brand?'#brandDashboard > .controls':'main.page > .controls');
  const sources=document.querySelector('.control-source');
  if(sources.parentElement!==controls)controls.append(sources);
- syncMarketView(controls);
+ syncMarketView();
  markAnalysis(state.analysis||'exec-summary');
 }
 const analysisBrandDashboard=showBrandDashboard,analysisModelDashboard=showModelDashboard;

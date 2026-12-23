@@ -15,21 +15,28 @@ function mtdSource(source,available){
  return name+' · MTD · thru '+throughDay(stock?m.inventoryThrough:m.through);
 }
 function renderMtdReadout(name,row,id){
- const box=$(id),brand=name==='Hyundai',m=DATA.mtd;
+ const brand=name==='Hyundai',box=$(id),status=$(brand?'brandInsightStatus':'insightStatus');
+ const scope=brand?brandScope():(state.special?'special':'standard');
+ const key=[name,DATA.mtd.month,'mtd',scope].join('|'),entry=INSIGHT_CACHE.insights?.[key];
+ box.replaceChildren();status.replaceChildren();
+ if(!entry){
+  box.textContent='No reviewed readout is available for this reporting window.';
+  return;
+ }
  const headline=document.createElement('strong'),detail=document.createElement('span'),note=document.createElement('span');
- const market=brand?(brandScope()==='all'?'U.S. market':'competitive market'):row?.source_segment+' segment';
- headline.textContent=name+' recorded '+num(row?.retail_units)+' U.S. retail sales through '+throughDay(m.through)+', or '+pct(row?.retail_share)+' of the '+market+'.';
- detail.className='insight-detail';
- detail.textContent=' Search share was '+pct(row?.search_share)+' over the same period. Inventory share was '+pct(row?.inventory_share)+' through '+throughDay(m.inventoryThrough)+'.';
- note.className='insight-implication';
- const gap=(row?.search_share-row?.retail_share)*100;
- note.textContent=Number.isFinite(row?.search_share)&&Number.isFinite(row?.retail_share)?
-  (Math.abs(gap)<.05?'Search and retail shares are near parity.':'Search share is '+Math.abs(gap).toFixed(1)+' pp '+(gap>0?'above':'below')+' retail share.')+
-  ' '+(gap>.05?'Check whether availability or pricing is limiting conversion.':gap<-.05?'Watch whether search interest keeps pace with sales.':'Monitor the gap as the month progresses.'):'No matched share comparison is available.';
- box.replaceChildren(headline,detail,note);
- $(brand?'brandInsightStatus':'insightStatus').textContent='MarketView · Google AdOps · CloudTheory';
+ headline.textContent=entry.headline;
+ detail.className='insight-detail';detail.textContent=' '+entry.detail;
+ note.className='insight-implication';note.textContent=entry.potential_implications;
+ if(entry.metric_warnings?.length){
+  const flag=document.createElement('div');
+  flag.className='metric-discrepancy';
+  flag.textContent='Figures differ (Supervisor vs dashboard): '+entry.metric_warnings.join(' · ');
+  box.append(flag);
+ }
+ box.append(headline,detail,note);
+ status.textContent='MarketView · Google AdOps · CloudTheory';
 }
-function syncMarketView(controls){
+function syncMarketView(){
  const m=DATA.mtd;if(!m)return;
  const active=isMtd(),label=fmtMonth(m.month)+' · MTD thru '+throughDay(m.through);
  document.body.classList.toggle('is-mtd',active);
@@ -55,19 +62,7 @@ function syncMarketView(controls){
    title.textContent=name;node.append(title,document.createTextNode(detail));lanes.append(node);
   }
  }
- let reports=$('marketviewReports');
- if(reports)reports.hidden=!active;
  if(!active)return;
  const hero=$(state.brand?'brandSegmentMode':'heroSegment');
  hero.textContent=hero.textContent.split(' · ')[0]+' · '+label;
- if(!reports){
-  reports=document.createElement('details');reports.id='marketviewReports';
-  reports.innerHTML='<summary>MarketView · daily MTD reports</summary><table><thead><tr><th>Through</th><th>Retail sales · MTD</th></tr></thead><tbody></tbody></table>';
- }
- if(reports.parentElement!==controls)controls.append(reports);
- const body=reports.querySelector('tbody');body.replaceChildren();
- const key=state.brand?brandScope():models[state.model];
- for(const [day,value] of [...m.reports[key]].reverse()){
-  const row=body.insertRow();row.insertCell().textContent=throughDay(day);row.insertCell().textContent=num(value);
- }
 }
