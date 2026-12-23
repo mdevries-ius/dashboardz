@@ -6,26 +6,22 @@ const root=new URL('../',import.meta.url),read=path=>readFileSync(new URL(path,r
 const html=read('output/quadchart.html'),source=read('assets/demand_seeker.js'),css=read('assets/demand_seeker_layout.css');
 const match=html.match(/const DEMAND_REFERENCE=(.*?);\nconst DEMAND_SEEKER=/s);assert.ok(match);
 const reference=JSON.parse(match[1]);
-test('national badges use unrounded shares vs parity; regions retain benchmark quadrants',()=>{
+test('both charts classify against retail parity, independent of the benchmark and axis toggle',()=>{
  const ctx=vm.createContext({});vm.runInContext('function seekerPosition'+source.split('function seekerPosition')[1].split('function seekerOemColor')[0],ctx);
- const position=ctx.seekerPosition,benchmark={retail_share:.1,search_share:.1,inventory_share:.1};
- for(const [x,y,relation,regional] of [[.05,.15,'surplus','Demand Surplus'],[.15,.16,'surplus','Balanced High Performer'],[.15,.12,'deficit','Balanced High Performer'],[.15,.05,'deficit','Demand deficit'],[.05,.04999,'deficit','Balanced Low Performer'],[.02,.03,'surplus','Balanced Low Performer'],[.1,.1,'parity','Balanced High Performer']]){
-  const point={b:{retail_share:x,search_share:y,inventory_share:y}};
-  for(const [key,category] of [['search_share','Demand'],['inventory_share','Supply']]){
-   const badge=position(point,'national',key);
-   assert.equal(badge.label,relation==='parity'?'At parity':category+' '+relation);
-   assert.equal(badge.quadrant,undefined);
-   assert.doesNotMatch(badge.basis,/median|quadrant/i);
+ const position=ctx.seekerPosition;
+ for(const [key,category] of [['search_share','Demand'],['inventory_share','Supply']]){
+  for(const [y,expected] of [[.085,'Balanced'],[.1,'Balanced'],[.115,'Balanced'],[.1151,category+' Surplus'],
+   [.0849,'Marginal '+category+' Deficit'],[.075,'Marginal '+category+' Deficit'],[.0749,'Moderate '+category+' Deficit'],
+   [.06,'Moderate '+category+' Deficit'],[.0599,'Severe '+category+' Deficit'],[0,'Severe '+category+' Deficit']]){
+   for(const kind of ['national','geo'])for(const match of [true,false]){
+    assert.equal(position({b:{retail_share:.1,[key]:y}},kind,key,{retail_share:.2,[key]:0},match).label,expected);
+   }
   }
-  assert.equal(position(point,'geo','search_share',benchmark).label,regional);
  }
- const point={b:{retail_share:.05,search_share:.15,inventory_share:.15}};
- assert.match(position(point,'national','search_share').detail,/marquee product/);
- assert.match(position(point,'national','inventory_share').detail,/trims/);
- assert.equal(position(point,'geo','search_share',benchmark).parity,'');
- assert.match(position(point,'geo','search_share',benchmark,true).parity,/Above parity/);
- point.inventoryUnavailable=true;
- assert.equal(position(point,'national','inventory_share'),null);
+ const mountain={b:{retail_share:.0450705895,search_share:.0361527443}};
+ assert.equal(position(mountain,'geo','search_share').label,'Marginal Demand Deficit');
+ assert.equal(position({b:{retail_share:0,search_share:.04}},'national','search_share').label,'Demand Surplus');
+ assert.equal(position({b:{retail_share:.03,inventory_share:0},inventoryUnavailable:true},'national','inventory_share'),null);
  assert.equal(position({b:{retail_share:null,search_share:0}},'national','search_share'),null);
 });
 test('native deck formatting is embedded with provenance, frames, domains and OEM palette',()=>{

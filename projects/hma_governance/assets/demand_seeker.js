@@ -42,7 +42,7 @@ function renderSeeker(analysis){
  if(overlay.value){const name=overlay.value;for(const region of regions.filter(r=>filter.value==='all'||filter.value===r.region_cd))geo.push({name:name.replaceAll('_',' ')+' · '+region.region,b:brandPointAt(name,region.region_cd),history:brandMarketRows(name,region.region_cd),color:'#efaaaa',overlay:true,inventoryUnavailable:norm(name)==='tesla'&&brandPointAt(name,'NTL')?.inventory_units<=1});}
  const benchmark=brandView?brandPointAt('Hyundai','NTL'):filter.value==='dma'?fromDeck(snapshot.national[0]):current;
  const nationalPositions=national.map(point=>({...point,position:seekerPosition(point,'national',yKey)}));
- const geoPositions=geo.map(point=>({...point,position:seekerPosition(point,'geo',yKey,benchmark,state[analysis+'MatchAxes'])}));
+ const geoPositions=geo.map(point=>({...point,regional:true,position:seekerPosition(point,'geo',yKey)}));
  $s('demandNationalTitle').textContent=brandView?'OEMs by Nation':'National '+(target?.segment||snapshot?.retail_segment||model);
  $s('demandGeoTitle').textContent=(brandView?'Hyundai':model)+(filter.value==='dma'?' by DMA':' by region');$s('demandPeriod').textContent=periodLabel();
  $s('demandBenchmark').textContent=benchmark?'National average | SOM '+pct(benchmark.retail_share)+' · '+(supply?'SOI '+pct(benchmark.inventory_share):'SOS '+pct(benchmark.search_share)+' · Inventory share '+pct(benchmark.inventory_share)):'';
@@ -58,28 +58,25 @@ function renderSeeker(analysis){
   $s('demandBenchmark').textContent='Regional retail is not available in MarketView.';
  }
 }
-function seekerPosition(point,kind,yKey,benchmark,matchAxes=false){
+function seekerPosition(point,kind,yKey){
  const supply=yKey==='inventory_share',x=point.b?.retail_share,y=point.b?.[yKey];
- if(!Number.isFinite(x)||!Number.isFinite(y)||(supply&&point.inventoryUnavailable))return null;
- if(kind==='national'){
-  const measure=supply?'Inventory':'Search',difference=y-x;
-  const relation=difference===0?'At parity':difference>0?'Above parity':'Below parity';
-  const label=difference===0?'At parity':(supply?'Supply':'Demand')+(difference>0?' surplus':' deficit');
-  const detail=difference===0?measure+' share matches retail share.':supply?
-   (difference>0?'A supply-chain bottleneck, a mismatch in available trims or a pricing issue could be slowing sales.':'Supply or production constraints may be limiting stock, or sales may be outpacing deliveries.'):
-   (difference>0?'Interest may not be turning into sales, or a marquee product may be drawing outsized attention.':'Low awareness or limited traffic could explain the gap, or shoppers may be converting unusually well.');
-  return {label,detail,basis:relation+' · '+measure+' share vs. retail share.'};
- }
- const bx=benchmark?.retail_share,by=benchmark?.[yKey];
- if(!Number.isFinite(bx)||!Number.isFinite(by))return null;
- const right=x>=bx,top=y>=by;
- let label,detail='';
- if(top&&right)label='Balanced High Performer';
- else if(!top&&!right)label='Balanced Low Performer';
- else if(top){label=supply?'Supply surplus':'Demand Surplus';detail=supply?'Potential conversion bottleneck; price or incentive weakness.':'Potential supply / pricing issue.';}
- else{label=supply?'Supply deficit':'Demand deficit';detail=supply?'Potential supply chain bottleneck or overheated price / incentive.':'Potential traffic bottleneck and/or overheated conversion.';}
- const parity=matchAxes&&y>x+1e-9?(supply?'Above parity: Supply surplus, potential conversion bottleneck; price or incentive weakness.':'Above parity: Demand surplus, potential conversion bottleneck or marquee product.'):'';
- return {label,detail,parity,quadrant:(top?'Top':'Bottom')+' '+(right?'Right':'Left'),basis:'Quadrants vs national averages.'};
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||(supply&&point.inventoryUnavailable))return null;
+ const measure=supply?'Inventory':'Search',category=supply?'Supply':'Demand';
+ const gap=x>0?Math.abs(y/x-1):y===0?0:Infinity;
+ // Compare unrounded shares, allowing for floating-point noise at inclusive cutoffs.
+ const within=limit=>gap<=limit+1e-12;
+ const balanced=within(.15),deficit=y<x;
+ const severity=within(.25)?'Marginal':within(.40)?'Moderate':'Severe';
+ const label=balanced?'Balanced':deficit?severity+' '+category+' Deficit':category+' Surplus';
+ const detail=balanced?measure+' share is within 15% of retail share.':supply?
+  (deficit?'Supply or production constraints may be limiting stock, or sales may be outpacing deliveries.':'A mismatch in available trims, pricing or delivery timing could be slowing sales.'):
+  (deficit?'Potential traffic bottleneck or underspend. Strong conversion could also explain the gap.':'Interest may not be turning into sales, or a marquee product may be drawing outsized attention.');
+ const basis=x===0?measure+' share vs. zero retail share.':measure+' share is '+
+  (y===x?'at parity with':(gap*100).toFixed(1)+'% '+(deficit?'below':'above'))+' retail share.';
+ return {label,detail,basis};
+}
+function seekerLabel(name){
+ return ({Mercedes_benz:'Mercedes-Benz',Bmw:'BMW',Gmc:'GMC'})[name]||name.replaceAll('_',' ');
 }
 function seekerOemColor(name){const palette={hyundai:'#002060',toyota:'#c78c37',ford:'#4388d6',chevrolet:'#d4b448',honda:'#00aad2',kia:'#c73e46',nissan:'#ad6dcd',tesla:'#dd6666',mercedes_benz:'#8396b5',bmw:'#6484df',ram:'#c67b54',gmc:'#a86262',jeep:'#9b9b50',lexus:'#aa7fb0',subaru:'#60a381'};let hash=0;for(const ch of norm(name))hash=(hash*31+ch.charCodeAt(0))>>>0;return palette[norm(name)]||'hsl('+(hash%360)+' 55% 58%)';}
 function demandPriorPoint(point,yKey='search_share'){
@@ -178,22 +175,27 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  let activeDot=null;
  for(const point of rows){const {b,name,focus}=point;
   const hasStock=!point.inventoryUnavailable&&Number.isFinite(b.inventory_share)&&b.inventory_share>=0,r=hasStock?Math.max(3,maxRadius*Math.sqrt(b.inventory_share/maxStock)):8,cx=x(b.retail_share),cy=y(b[yKey]),color=point.color||(kind==='geo'?'var(--demand-geo,#002060)':focus?'#002060':DEMAND_REFERENCE.colors[norm(name)]||'#84929F');
-  const description=name+' · SOM '+pct(b.retail_share)+' · SOS '+pct(b.search_share)+' · Inventory share '+(hasStock?pct(b.inventory_share):'unavailable');
+  const description=seekerLabel(name)+' · SOM '+pct(b.retail_share)+' · SOS '+pct(b.search_share)+' · Inventory share '+(hasStock?pct(b.inventory_share):'unavailable');
   const dot=el('circle',{cx,cy,r,fill:hasStock?color:'#84929F','fill-opacity':.4,stroke:hasStock?color:'#84929F','stroke-width':focus?2:1.5,class:'demand-mark',tabindex:'0','aria-label':description});
   let trail=null;if(point.prior){const px=x(point.prior.retail_share),py=y(point.prior[yKey]);trail=el('g',{class:'demand-trail'});if(point.overlay)trail.style.setProperty('--trail-color',color);trail.append(el('line',{x1:px,y1:py,x2:cx,y2:cy,class:'demand-trail-line'}),el('circle',{cx:px,cy:py,r:3.5,class:'demand-prior-mark'}));trailLayer.append(trail);}
   const hit=el('circle',{cx,cy,r:Math.max(10,r),fill:'transparent',class:'demand-hit','aria-hidden':'true'});
   const move=event=>placeSeekerTooltip(demandHover(),event,hoverLayer);
-  const enter=event=>{activeDot=dot;svg.querySelectorAll('.demand-trail.is-hovered').forEach(node=>node.classList.remove('is-hovered'));trail?.classList.add('is-hovered');hoverLayer.replaceChildren();
+  const enter=event=>{activeDot=dot;item.leader?.classList.add('is-active');text.classList.add('is-active');svg.querySelectorAll('.demand-trail.is-hovered').forEach(node=>node.classList.remove('is-hovered'));trail?.classList.add('is-hovered');hoverLayer.replaceChildren();
    const endpoints=parity?[[x(b[yKey]),cy],[cx,y(b.retail_share)]]:valid(benchmark)?[[x(benchmark.retail_share),cy],[cx,y(benchmark[yKey])]]:[];
    for(const [ex,ey] of endpoints)hoverLayer.append(el('line',{x1:cx,y1:cy,x2:ex,y2:ey,pathLength:1,class:'demand-hover-guide'}),el('circle',{cx:ex,cy:ey,r:3,class:'demand-hover-anchor'}));
    hoverLayer.append(el('circle',{cx,cy,r:r+4,class:'demand-hover-ring'}));
    addSeekerValues(hoverLayer,{cx,cy,r,point,endpoints,yKey}, {left:L,top:T,right:L+W,bottom:T+H});
    const tip=demandHover();renderDemandHover(tip,point);tip.hidden=false;if(event.type==='focus'){const box=dot.getBoundingClientRect();move({clientX:box.right,clientY:box.top});}else move(event);};
-  const leave=()=>{if(activeDot!==dot)return;activeDot=null;hoverLayer.replaceChildren();trail?.classList.remove('is-hovered');demandHover().hidden=true;};
+  const leave=()=>{item.leader?.classList.remove('is-active');text.classList.remove('is-active');if(activeDot!==dot)return;activeDot=null;hoverLayer.replaceChildren();trail?.classList.remove('is-hovered');demandHover().hidden=true;};
   for(const node of [dot,hit]){node.addEventListener('pointerenter',enter);node.addEventListener('pointermove',move);node.addEventListener('pointerleave',leave);}
   dot.addEventListener('focus',enter);dot.addEventListener('blur',leave);
   const center=el('circle',{cx,cy,r:2.5,class:'demand-center','pointer-events':'none'});
-  const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'start',class:'demand-point-label','pointer-events':'none'},name);svg.append(dot,center,hit,text);labels.push({node:text,cx,cy,r,isTarget:focus});
+  const text=el('text',{x:cx,y:cy-r-8,'text-anchor':'start',class:'demand-point-label'},seekerLabel(name));
+  svg.append(dot,center,hit,text);
+  const item={node:text,cx,cy,r,isTarget:focus};
+  labels.push(item);
+  // Labels remain usable even when the bubbles overlap.
+  text.addEventListener('pointerenter',enter);text.addEventListener('pointermove',move);text.addEventListener('pointerleave',leave);
   if(point.overlay)text.style.setProperty('fill',color,'important');
   if(!hasStock){const cross=el('path',{d:'M'+(cx-4)+' '+(cy-4)+'L'+(cx+4)+' '+(cy+4)+'M'+(cx-4)+' '+(cy+4)+'L'+(cx+4)+' '+(cy-4),class:'demand-missing-inventory','pointer-events':'none',fill:'none',stroke:'var(--red)','stroke-width':2});svg.append(cross);}
  }
@@ -204,6 +206,47 @@ function drawDemandSeeker(id,rows,benchmark,kind,model){
  }
  svg.append(hoverLayer);
  placeLabels(labels,{left:L,top:T,right:L+W,bottom:T+H});
+ // For crowded clusters, try the nearest clear side before drawing a long leader.
+ const boxes=labels.map(({node})=>node.getBBox());
+ const gap=(a,b)=>Math.hypot(Math.max(a.x-b.x-b.width,b.x-a.x-a.width,0),Math.max(a.y-b.y-b.height,b.y-a.y-a.height,0));
+ for(const [i,item] of labels.entries()){
+  const {cx,cy,r,node}=item,box=boxes[i],center={x:cx,y:cy,width:0,height:0};
+  const obstruction=rect=>{
+   const px=Math.max(rect.x,Math.min(cx,rect.x+rect.width)),py=Math.max(rect.y,Math.min(cy,rect.y+rect.height));
+   const dx=px-cx,dy=py-cy;
+   return boxes.some((b,j)=>j!==i&&[.2,.4,.6,.8].some(t=>gap(b,{x:cx+dx*t,y:cy+dy*t,width:0,height:0})<2));
+  };
+  let best=gap(box,center)+(obstruction(box)?100:0);
+  if(best<r+10)continue;
+  for(const offset of [0,-1,1,-2,2,-3,3,-4,4]){
+   for(const side of [-1,1]){
+    const rect={width:box.width,height:box.height,x:side<0?cx-r-6-box.width:cx+r+6,y:cy-box.height/2+offset*(box.height+3)};
+    rect.x=Math.max(L+3,Math.min(L+W-rect.width-3,rect.x));
+    if(offset!==0&&rect.x<cx&&rect.x+rect.width>cx)rect.x=Math.max(L+3,cx-rect.width+12);
+    if(rect.y<T+2||rect.y+rect.height>T+H-2)continue;
+    const distance=gap(rect,center);
+    if(obstruction(rect))continue;
+    if(distance>=best||boxes.some((other,j)=>j!==i&&gap(rect,other)<4))continue;
+    if(labels.some(p=>gap(rect,{x:p.cx,y:p.cy,width:0,height:0})<p.r+3))continue;
+    boxes[i]=rect;best=distance;
+   }
+  }
+  if(boxes[i]!==box)node.setAttribute('transform','translate('+(boxes[i].x-box.x)+' '+(boxes[i].y-box.y)+')');
+ }
+ // Measure after collision placement so resizing never detaches a leader.
+ const leaders=el('g',{'pointer-events':'none','aria-hidden':'true'});
+ svg.insertBefore(leaders,labels[0].node);
+ for(const [i,item] of labels.entries()){
+  const {node,cx,cy,r}=item,box=boxes[i];
+  const dx=Math.max(box.x,Math.min(cx,box.x+box.width))-cx;
+  const dy=Math.max(box.y,Math.min(cy,box.y+box.height))-cy;
+  const distance=Math.hypot(dx,dy);
+  if(distance<=r+2)continue;
+  const start=Math.min(r,4)/distance,end=1-2/distance;
+  item.leader=el('line',{class:'seeker-leader',x1:cx+dx*start,y1:cy+dy*start,
+   x2:cx+dx*end,y2:cy+dy*end,'data-label':node.textContent});
+  leaders.append(item.leader);
+ }
 }
 $('demandGeo').onchange=renderDemandSeeker;
 $('demandTrails').onchange=event=>{state.demandTrails=event.target.checked;renderDemandSeeker();};
@@ -226,7 +269,7 @@ function demandShareComparisons(history,key,month){
 function renderDemandHover(tip,point){
  const month=months[state.current],heading=document.createElement('strong'),sub=document.createElement('div'),table=document.createElement('table');
  const monthly=point.history?.some(row=>row.month===month);
- heading.className='demand-tip-title';heading.textContent='ⓘ '+point.name;sub.className='demand-tip-sub';sub.textContent=isMtd()?mtdPeriod():monthly?fmtMonth(month)+' · Monthly shares':periodLabel()+' · Snapshot shares';
+ heading.className='demand-tip-title';heading.textContent='ⓘ '+seekerLabel(point.name);sub.className='demand-tip-sub';sub.textContent=isMtd()?mtdPeriod():monthly?fmtMonth(month)+' · Monthly shares':periodLabel()+' · Snapshot shares';
  table.setAttribute('aria-label',point.name+' shares and percentage-point comparisons');const head=table.createTHead().insertRow(),body=table.createTBody();
  for(const title of isMtd()?['Metric','Share']:['Metric','Share','Y/Y','M/M','CYTD']){const cell=document.createElement('th');cell.scope='col';cell.textContent=title;head.append(cell);}
  for(const [name,key] of [['Retail share','retail_share'],['Search share','search_share'],['Inventory share','inventory_share']]){
@@ -237,10 +280,10 @@ function renderDemandHover(tip,point){
  const shares=document.createElement('div');shares.className='demand-tip-sub';shares.textContent='Plotted shares · SOM '+pct(point.b.retail_share)+' · SOS '+pct(point.b.search_share)+' · Inventory '+(point.inventoryUnavailable?'n/a':pct(point.b.inventory_share));
  const note=document.createElement('div');note.className='demand-tip-note';note.textContent=isMtd()?'Reported MTD · no full-month comparisons.':'Changes in percentage points · CYTD vs prior-year CYTD.';
  const header=document.createElement('div');header.className='demand-tip-header';header.append(heading);
- const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=position.label;badge.title=position.quadrant?position.quadrant+' · '+position.basis:position.basis;header.append(badge);}
+ const position=point.position;if(position){const badge=document.createElement('span');badge.className='demand-position-badge';badge.textContent=(point.regional?'Industry: ':'')+position.label;badge.title=position.basis;header.append(badge);}
  tip.replaceChildren(header);
  if(position?.detail){const detail=document.createElement('div');detail.className='demand-position-detail';detail.textContent=position.detail;tip.append(detail);}
- if(position?.parity){const parity=document.createElement('div');parity.className='demand-parity-note';parity.textContent=position.parity;tip.append(parity);}
+
  tip.append(sub,table);if(state.comparison==='cytd'&&monthly)tip.append(shares);tip.append(note);
  if(position){const basis=document.createElement('div');basis.className='demand-tip-note';basis.textContent=position.basis;tip.append(basis);}
  if(point.inventoryUnavailable){const coverage=document.createElement('div');coverage.className='demand-tip-note';coverage.textContent='Tesla inventory share is unavailable: the source snapshot has only one unit, not usable brand-level inventory coverage.';tip.append(coverage);}

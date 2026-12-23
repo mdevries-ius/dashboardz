@@ -43,6 +43,22 @@ try{
   assert.deepEqual(check,{separate:true,uncovered:true,inside:true},plot+' '+name);
   await mark.press('Tab');
  };
+ const national=page.locator('#demandNationalPlot');
+ for(const analysis of ['demand','supply']){
+  assert.equal(await page.locator('label:has(#'+analysis+'MatchAxes)').innerText(),'Match axis');
+ }
+ for(const name of ['Tesla','Ram','Mercedes-Benz']){
+  const mark=national.locator('.demand-mark[aria-label^="'+name+' ·"]');
+  assert.equal((await mark.getAttribute('aria-label')).includes('unavailable'),name==='Tesla');
+  await national.getByText(name,{exact:true}).hover();
+  assert.equal(await page.locator('#demandHover .demand-tip-title').innerText(),'ⓘ '+name);
+  assert.equal(await national.locator('.seeker-leader.is-active[data-label="'+name+'"]').count(),1);
+ }
+ await page.mouse.move(0,0);
+ await national.screenshot({path:'/private/tmp/hma-seeker-parity.png'});
+ const mountain=page.locator('#demandGeoPlot .demand-mark[aria-label^="Mountain ·"]');
+ await mountain.focus();
+ assert.equal(await page.locator('#demandHover .demand-position-badge').innerText(),'Industry: Marginal Demand Deficit');
  await verifyMark('demandNational','Ford',true);
  await verifyMark('demandGeo','Southern',false);
  await verifyMark('supplyNational','Hyundai',true);
@@ -52,6 +68,8 @@ try{
  const ticks=await page.locator('#demandGeoPlot').evaluate(svg=>({x:[...svg.querySelectorAll('.demand-tick[text-anchor="middle"]')].map(n=>n.textContent),y:[...svg.querySelectorAll('.demand-tick[text-anchor="end"]')].map(n=>n.textContent)}));assert.deepEqual(ticks.x,ticks.y);
  assert.equal(await page.locator('#demandGeoPlot .demand-parity-line').evaluate(n=>getComputedStyle(n).stroke),'rgb(189, 195, 203)');
  assert.match(await page.locator('#demandGeoPlot .demand-benchmark-label').textContent(),/Hyundai national avg/);
+ await mountain.focus();
+ assert.equal(await page.locator('#demandHover .demand-position-badge').innerText(),'Industry: Marginal Demand Deficit');
  await verifyMark('demandGeo','Southern',true);
  await page.locator('#demandOverlay').selectOption('Toyota');assert.equal(await page.locator('#demandGeoPlot .demand-mark').count(),14);assert.equal(await page.locator('#demandGeoPlot .demand-mark[fill="#efaaaa"]').count(),7);assert.equal(await page.locator('#demandNationalPlot .demand-mark').count(),before);
  await page.locator('#demandGeoPlot .demand-mark[fill="#efaaaa"]').first().focus();assert.match(await page.locator('#demandHover .demand-tip-title').textContent(),/Toyota/);
